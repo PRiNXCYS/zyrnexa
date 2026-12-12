@@ -13,7 +13,7 @@ The whole journey is documented on YouTube in the **Cheap Dev** series.
 | V4–V5 | small GPT | first chat tune, Kaggle T4 training |
 | V6 | GPT-2-small class | 26 cleaned data sources, 32k tokenizer, val loss 2.14 |
 | V7 | ~195M | 24 layers, 12 languages, WSD schedule + cooldown (1.99 → 1.89) |
-| **V8 "Amihan"** | **~1.2–1.5B** | 64k tokenizer, GQA + QK-norm, sliding-window attention, multi-token prediction, z-loss, ~20B-token mix (40% code, 8% security). Training now on Kaggle TPU v5e-8. |
+| **V8 "Amihan"** | **~1.5B** | 128k tokenizer, GQA + QK-norm, sliding-window attention, multi-token prediction, z-loss, ~20B-token mix (40% code, 8% security). Training now on Kaggle TPU v5e-8. |
 
 V8 progress (Dec 2026): step 15,468 · 947M tokens read · validation loss 3.61 → 2.34 · total spent ₱0.
 
