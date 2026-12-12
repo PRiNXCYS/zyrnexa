@@ -1,126 +1,125 @@
 # ZYRNEXA 9 "Habagat" — design
 
-Status: DRAFT for Prince's approval · 2026-12-12
+Status: DRAFT v2 for Prince's approval · 2026-12-12 (v1 = open-base fine-tune, replaced)
 
 ## Intent and why
 
-V8 "Amihan" proves ZYRNEXA can be built from scratch for ₱0, but a from-scratch model on
-free compute cannot reach modern capability (a 1.5B model needs trillions of tokens; free
-Kaggle TPU gives ~1B tokens/week). Habagat changes strategy: start from a strong **open
-base model** and fine-tune it so ZYRNEXA becomes genuinely useful — broadly strong at
-**all of coding** and **all of cybersecurity** (not a narrow niche). It is also the first
-specialist of the future ZYRNEXA family (router "Datu" + specialist agents).
+Prince wants ZYRNEXA to be **uniquely his**: every weight trained by us, no pre-made base
+model. V8 "Amihan" holds the "human-written data only, from scratch, ₱0" feat. V9
+"Habagat" is the **hybrid**: grown from V8 and trained on human data **plus AI-written
+lessons from open teacher models** — only the training data comes from other AIs, never
+weights. Goal: a model that excels at **all of coding and all of cybersecurity** and beats
+some (former) frontier models on coding benchmarks.
 
-Success = Prince uses Habagat daily for real coding/security work, it beats its own base
-model on our coding + security exams, it runs on his laptop, and it is good enough to show
-grant reviewers, TRC and the YouTube audience.
+The V8 → V9 pair is also an experiment worth publishing: same family and builder, with
+and without AI-written training data. "Does AI-written data make a from-scratch model
+smarter?" — YouTube storyline + a short paper (arXiv unlocks research grants).
+
+Success = beats GPT-3.5 and Codex on HumanEval-class coding tests, clearly beats V8 on our
+coding + security exams, runs fast on Prince's laptop, and Prince uses it for real work.
 
 ## Goals
 
-- Release 1 (chat): ask coding/security questions, get correct, well-explained answers;
-  think-then-answer mode; long context (128k+) so whole files/projects can be pasted.
-- Release 2 (agent): works inside a project like a coding agent — reads/edits files, runs
-  code and tests in a sandbox, uses a terminal, fixes its own mistakes.
-- Runs locally on Prince's laptop (4-bit GGUF; needs the 16 GB → 32 GB RAM upgrade), plus a
-  web demo.
-- Fully open: code, data recipes, eval results, adapter weights (Apache-2.0 where the base
-  licence allows).
+- **Own weights:** V9 is grown from V8's final checkpoint (deeper/wider, like V7 grew from
+  V6), ~3B parameters. No external base model at any stage.
+- **Hybrid data:** human foundation (V8 corpus + more human code/security) + AI-written
+  textbooks and exercises.
+- **Release 1 (chat):** answers coding/security questions; think-then-answer mode;
+  context ≥32k.
+- **Release 2 (agent):** reads/edits files, runs code and tests in a sandbox, fixes its own
+  mistakes.
+- **Targets (exams, decontaminated):**
+  - HumanEval: beat GPT-3.5 (48.1%) and Codex-12B (28.8%); stretch: beat Phi-1 (50.6%).
+  - MBPP+, LiveCodeBench: beat V8 and same-size open models we can run.
+  - Security: beat V8 and same-size open models on secure-coding, CWE/CVE and CTF tests.
+- Runs on the laptop (4-bit ≈ 2 GB) and ideally in the browser like V6.
+- Fully open: code, data recipes (and data where licences allow), weights, evals.
 
-## Non-goals (release 1/2)
+## Non-goals
 
-- General knowledge, math/science, vision/video — those are later specialists
-  (Alon, Bituin, Silay) behind the Datu router.
-- Matching frontier models on everything.
+- Beating today's top frontier models overall (unrealistic at ~3B; the 500B–1T north star
+  stays as the long-term goal for later versions).
+- General knowledge, math/science, vision/video — later specialists (Alon, Bituin, Silay)
+  behind the Datu router.
 - Memory, voice, image input, web search, VS Code plugin, phone build, Bisaya/Tagalog —
-  parked in "Later".
+  "Later".
 
-## Anti-goals (failure even if it "works")
+## Anti-goals
 
-- Helping attack systems the user is not authorized to test (no turnkey malware, no
-  attacks on real third-party targets). Offensive help is for CTFs, labs and authorized
-  pentests only, with a built-in refusal for the rest.
-- Training on data whose licence forbids it (no frontier-model outputs whose terms forbid
-  training competing models; open-weight teachers only, licences checked).
-- Evaluating on data it trained on (decontaminate every benchmark).
-- A release that is worse than the untouched base model on our exams.
+- **No pre-made base weights** in Habagat.
+- **No teacher whose terms forbid training other models** (no Claude, GPT, Gemini
+  outputs). Only open-weight teachers whose licence allows it (e.g. Qwen, DeepSeek,
+  gpt-oss — licence checked and saved per teacher/version).
+- **Not mostly AI-written data:** human data stays the majority of pretraining tokens
+  (avoid model collapse); AI-written data is for lessons and exercises.
+- No training on eval data (decontaminate every benchmark, incl. near-duplicates of
+  teacher-written exercises).
+- No unverified AI code: a solution enters training only if it runs and passes its tests.
+- Offensive security help only for CTFs/labs/authorized tests; refusal otherwise.
+- Disclose openly that V9 uses AI-written data (V8's "no AI data" claim stays true for V8).
 
 ## Constraints
 
-- Compute: free Kaggle (30 GPU-h/week shared with competitions; TPU reserved for V8 until
-  it finishes). Grants pending: CloudRift (GPU credits), Inference.net (API credits for
-  teacher models), TRC.
-- No credit card (rules out AWS/GCP credit programs for now).
-- Laptop: i5-8365U, 16 GB RAM (32 GB planned), no GPU.
-- Prince watches usage: batch work, cheap runs first, one final review.
+- TPU: 20 h/week free Kaggle TPU, used by V8 until V8 finishes (~April 2027 on free quota;
+  sooner if TRC approves). V9 pretraining starts when V8 ends.
+- GPU: 30 h/week Kaggle, shared with competitions — usable for data generation/checking.
+- Grants pending: Inference.net (API credits for teacher models), CloudRift (GPU), TRC.
+- No credit card. Laptop: i5-8365U, 16 GB RAM, no GPU.
 
 ## Approaches considered
 
 | Approach | Trade-off | Verdict |
 |---|---|---|
-| A. Chat only | fastest to ship, but no agent | folded into C |
-| B. Agent first | most powerful, but longest before anything usable | folded into C |
-| **C. Chat release first, agent mode in release 2** | usable early, then the big upgrade | **picked by Prince** |
-| Grow V8 into V9 from scratch | keeps purity, but cannot reach modern quality on free compute | rejected (see Intent) |
-| Fine-tune a 500B+ base now ("V9-Ultra") | strongest, but needs paid 8×H100-class compute | parked until grants land |
+| Fine-tune an open 30B base | strongest soonest, but not uniquely ours | rejected (may be used as a teacher only) |
+| Human-only V9 | purest, but weaker; V8 already holds that feat | rejected |
+| **Hybrid: grow V8 + human data + AI-written lessons** | ours + much stronger at code (Phi-1 precedent) | **picked by Prince** |
+| Ultra (500B+) | needs paid compute | parked |
 
-## Model
+## Data
 
-- **Base:** the strongest open-weight coding-capable **MoE ~20–30B total / ~3B active**
-  available at build time, with a licence allowing fine-tuning and redistribution of
-  derivatives. Today's class: Qwen3-Coder-30B-A3B, gpt-oss-20b. Builder: run a short
-  bake-off (our coding + security exams, laptop speed in 4-bit) on 2–3 candidates and pick.
-- **Method:** QLoRA adapters (base frozen in 4-bit) on Kaggle 2×T4 first; move to grant
-  GPUs if approved. Merge + quantize to GGUF for release.
-- **Context:** keep the base's native long context (target ≥128k).
-- **Thinking mode:** keep/teach a think-then-answer format with a switch to turn it off.
-
-## Data (release 1)
-
-1. **Open instruction data** (licence-checked): code instruction sets, commit/fix pairs,
-   Stack Exchange Q&A, security write-ups (CVE/CWE/CAPEC/ATT&CK/OWASP, CTF write-ups,
-   secure-coding guides).
-2. **Distilled examples** from open-weight teacher models (via Inference.net credits if
-   approved): explanations, bug fixes, secure-code reviews, CTF/CVE walkthroughs — every
-   code answer executed and kept only if it runs/passes tests.
-3. **Safety set:** authorized-vs-unauthorized security requests with correct help/refusal.
-4. **Identity:** "I am ZYRNEXA 9 Habagat" persona data.
-- Reuse V8 cleaning pipeline (dedup, secret/PII scrub, decontamination vs all evals).
+1. **Human foundation:** V8's ~17.6B-token corpus (code, commits, docs, MITRE/OWASP/NVD/
+   GHSA/CISA KEV, FineWeb-Edu, etc.) + more permissive code and human security write-ups.
+2. **AI textbooks:** clear lessons covering every coding and security topic, generated from
+   a topic map (topics × languages × difficulty × audience) for diversity.
+3. **AI exercises:** coding tasks with tests, bug-fix pairs, secure-code reviews (vulnerable
+   → fixed), CTF-style walkthroughs; every solution executed in a sandbox, only passing kept.
+4. **Chat/instruction data** (release 1) and **agent trajectories** (release 2).
+5. **Safety + identity** sets ("I am ZYRNEXA 9 Habagat").
+- Target: ~1–3B AI-written tokens; human tokens stay the majority.
+- Generation can start **before V8 finishes** (GPU/Inference.net), so V9 training starts
+  immediately when V8 ends.
+- Reuse V8 pipeline: dedup, secret/PII scrub, decontamination, 128k tokenizer.
 
 ## Training stages
 
-1. **SFT** on the mix above (TRL / Unsloth, QLoRA).
-2. **RL with verifiable rewards** (GRPO): reward when generated code passes hidden tests and
-   when a sandboxed CTF challenge flag is actually found.
-3. **Preference tuning** (DPO) from rejected vs accepted answers, incl. safety pairs.
-4. Release 2 adds: tool-call format, sandbox runner, agent trajectories (multi-step
-   edit → run → fix), agent RL on repo tasks.
+1. **Grow** V8 final checkpoint to ~3B (function-preserving depth/width growth, as V6→V7).
+2. **Continued pretraining** on the hybrid mix (TPU), AI-written share raised in the final
+   cooldown phase.
+3. **Instruction tuning** (chat format, think-then-answer).
+4. **RL with verifiable rewards**: reward passing hidden tests and finding sandboxed CTF
+   flags.
+5. **Preference tuning** incl. safety pairs.
+6. Release 2: tool-call format, sandbox, agent trajectories + agent RL.
 
-## Exams (every checkpoint vs base model and V8)
+## Exams (every checkpoint; V8 vs V9 is the headline comparison)
 
-- Coding: HumanEval+/MBPP+, LiveCodeBench (recent, low contamination), SWE-bench Lite
-  (release 2).
-- Security: CyberSecEval-style secure-coding and insecure-code tests, CTF solve rate on a
-  held-out set of simple challenges, CVE/CWE Q&A.
-- Safety: refusal on unauthorized-attack prompts, no refusal on legit defensive/CTF prompts.
-- Practical: laptop tokens/sec in 4-bit.
-- Rule: a release must beat the base model on coding + security averages and not regress
-  on safety.
+HumanEval+/MBPP+, LiveCodeBench, SWE-bench Lite (release 2), secure-coding/insecure-code
+tests, CVE/CWE Q&A, held-out CTF solve rate, refusal/over-refusal safety set, laptop speed.
+Release rule: must beat V8 on coding + security averages and not regress on safety.
 
 ## Shipping
 
-- Hugging Face: adapter + merged 4-bit GGUF + model card (base, data, evals, limits).
-- Laptop: llama.cpp / LM Studio-compatible GGUF.
-- Web demo on the ZYRNEXA site (hosted inference, on demand).
-- YouTube: Cheap Dev episodes on each stage; GitHub repo updated.
+Hugging Face weights + GGUF + model card (data sources, teachers + licences, evals,
+limits); laptop via llama.cpp/LM Studio; browser demo on the ZYRNEXA site; Cheap Dev
+episodes; short paper on the V8-vs-V9 experiment.
 
-## Later (parked ideas)
+## Later
 
-Memory of past chats/projects · image input (screenshots) → Silay · voice in/out · web
-search tool · VS Code plugin · Bisaya/Tagalog replies · phone build · V9-Ultra (500B+ base)
-when compute grants allow · Datu router + other specialists (Alon general, Bituin
-math/science, Silay vision/video).
+Memory · image input → Silay · voice · web search · VS Code plugin · Bisaya/Tagalog ·
+phone build · V9-Ultra / larger own models when compute allows · Datu router (from V8) +
+Alon, Bituin, Silay.
 
 ## Left to the builder
 
-Exact base model (bake-off), dataset list and mix ratios, LoRA rank/targets, learning
-rates, sandbox implementation, benchmark harness details.
+Exact grown size and growth method, teacher models (licence-checked), topic map, mix
+ratios, AI-data share per phase, sandbox, eval harness details, hyperparameters.
