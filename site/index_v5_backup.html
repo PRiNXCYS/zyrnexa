@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZYRNEXA — From-Scratch Language Model</title>
+<meta name="description" content="ZYRNEXA is an independent language model grown from random weights — custom tokenizer, training pipeline, modern RoPE/SwiGLU architecture, scaling from 29M to 125M and 1B parameters.">
+<meta property="og:title" content="ZYRNEXA · From-Scratch Language Model">
+<meta property="og:description" content="No pretrained weights. Custom tokenizer, modern architecture (RoPE, SwiGLU, RMSNorm), and 100% human-written data.">
+<meta name="theme-color" content="#060708">
+<meta property="og:image" content="https://zyrnexa.princeajycuyos28.workers.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://zyrnexa.princeajycuyos28.workers.dev/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='22' fill='%23060708'/%3E%3Cpath d='M60 10 L104 34 V86 L60 110 L16 86 V34 Z' fill='none' stroke='%23dfe3e8' stroke-width='6'/%3E%3Ctext x='60' y='80' text-anchor='middle' font-family='Georgia' font-style='italic' font-size='58' fill='%23d6b25e'%3EZ%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;1,6..96,500&family=Manrope:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a black-tie lab. Silver for structure, gold as the signature, green / sky / orange only where they mean something. */
+:root {
+  --black: #060708;
+  --onyx: #0d0f12;
+  --onyx-2: #13161a;
+  --hair: #23272d;
+  --silver: #dfe3e8;
+  --silver-dim: #9aa1ab;
+  --silver-faint: #5d646e;
+  --gold: #d6b25e;
+  --gold-deep: #a8873a;
+  --gold-soft: rgba(214, 178, 94, 0.1);
+  --sky: #7cc8f2;
+  --green: #4fc28a;
+  --orange: #f0904a;
+  --display: "Bodoni Moda", "Didot", Georgia, serif;
+  --body: "Manrope", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; color: var(--silver); font: 400 16px/1.65 var(--body); overflow-x: hidden;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(214, 178, 94, 0.07), transparent 70%),
+    radial-gradient(40rem 30rem at -10% 40%, rgba(124, 200, 242, 0.035), transparent 70%),
+    var(--black);
+}
+::selection { background: rgba(214, 178, 94, 0.3); }
+a { color: var(--gold); text-underline-offset: 3px; }
+button, textarea { font: inherit; }
+a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 3px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(22px, env(safe-area-inset-left, 0px)); padding-right: max(22px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1, h2 { font-family: var(--display); font-weight: 500; letter-spacing: -0.01em; }
+h2 { font-size: clamp(34px, 5vw, 54px); line-height: 1.05; }
+h3 { font: 600 17px/1.3 var(--body); color: var(--silver); }
+p { margin: 0; max-width: 62ch; }
+.dim { color: var(--silver-dim); }
+.gold-text { background: linear-gradient(100deg, #f3dc9b 0%, var(--gold) 45%, var(--gold-deep) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.silver-text { background: linear-gradient(180deg, #ffffff 0%, #c9ced6 55%, #8e959f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.label { font: 500 12px var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); display: inline-flex; align-items: center; gap: 12px; }
+.label::before { content: ""; width: 28px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+section { padding-block: 62px; position: relative; }
+section::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(1076px, calc(100% - 44px)); height: 1px; background: linear-gradient(90deg, transparent, var(--hair) 15%, var(--gold-deep) 50%, var(--hair) 85%, transparent); opacity: 0.6; }
+.head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 26px; }
+
+/* Nav */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 31; background: var(--black); }
+nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: rgba(6, 7, 8, 0.78); backdrop-filter: blur(14px); border-bottom: 1px solid var(--hair); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
+.mark { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.mark svg { width: 34px; height: 34px; flex: none; }
+.wordmark { font: 500 19px/1 var(--display); letter-spacing: 0.14em; color: var(--silver); white-space: nowrap; }
+.wordmark em { font-style: italic; color: var(--gold); }
+.lockup { display: flex; align-items: center; gap: 22px; }
+.lockup svg { width: clamp(76px, 12vw, 104px); height: auto; flex: none; filter: drop-shadow(0 10px 30px rgba(214, 178, 94, 0.18)); }
+.lockup .mascot { width: clamp(76px, 10vw, 96px); height: clamp(76px, 10vw, 96px); flex: none; border-radius: 50%; filter: drop-shadow(0 8px 26px rgba(214, 178, 94, 0.16)); }
+.lockup .wordmark { font-size: clamp(30px, 5vw, 46px); }
+.lockup .est { margin-top: 10px; font: 500 12px var(--body); letter-spacing: 0.32em; color: var(--silver-dim); }
+nav ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
+nav ul a { color: var(--silver-dim); text-decoration: none; font: 500 14px var(--body); }
+nav ul a:hover { color: var(--silver); }
+nav ul a:focus-visible { color: var(--silver); }
+@media (max-width: 720px) {
+  nav .wrap { flex-wrap: wrap; gap: 10px 16px; padding-block: 10px 8px; }
+  nav ul { order: 2; width: 100%; gap: 22px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+  nav ul::-webkit-scrollbar { display: none; }
+  nav ul a { white-space: nowrap; font-size: 13px; }
+}
+
+/* Hero */
+.hero { padding-block: 46px 56px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 42px; }
+.hero-text { display: flex; flex-direction: column; gap: 18px; }
+.status { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font: 500 13px var(--mono); color: var(--green); border: 1px solid rgba(79, 194, 138, 0.4); border-radius: 999px; padding: 6px 14px; background: rgba(79, 194, 138, 0.06); }
+.status i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+@media (prefers-reduced-motion: no-preference) { .status i { animation: pulse 1.8s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.hero h1 { font-size: clamp(46px, 8.4vw, 104px); line-height: 0.98; max-width: 12ch; }
+.hero h1 em { font-style: italic; }
+.lede { font-size: 19px; color: var(--silver-dim); max-width: 56ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 14px 40px; }
+.fact b { display: block; font: 500 30px/1.1 var(--display); color: var(--silver); font-variant-numeric: lining-nums tabular-nums; }
+.fact span { font-size: 14px; color: var(--silver-dim); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: -6px; }
+.action { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--gold-deep); border-radius: 7px; color: var(--gold); text-decoration: none; font: 500 13px var(--mono); transition: background .2s ease, border-color .2s ease, transform .2s ease; }
+.action:hover { background: var(--gold-soft); border-color: var(--gold); transform: translateY(-1px); }
+.action.primary { color: var(--black); background: var(--gold); border-color: var(--gold); }
+.action.primary:hover { background: #edcf83; }
+.action:focus-visible { outline: 2px solid var(--silver); outline-offset: 3px; }
+
+/* Playground */
+.play { border: 1px solid var(--hair); border-radius: 14px; background: linear-gradient(180deg, var(--onyx-2), var(--onyx)); box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.04); overflow: hidden; min-width: 0; }
+.play-top { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--hair); font: 400 13px var(--mono); color: var(--silver-dim); }
+.play>summary { cursor: pointer; list-style: none; border: 0; }
+.play>summary::-webkit-details-marker { display: none; }
+.play>summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); margin-left: auto; }
+.play[open]>summary::after { content: "−"; }
+.play[open] .play-top { border-bottom-color: var(--hair); }
+.play-top b { color: var(--gold); font-weight: 600; }
+.play-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
+@media (max-width: 860px) { .play-body { grid-template-columns: minmax(0, 1fr); } }
+.play-main { min-width: 0; border-right: 1px solid var(--hair); }
+@media (max-width: 860px) { .play-main { border-right: 0; border-bottom: 1px solid var(--hair); } }
+.play label { display: block; padding: 16px 20px 0; font: 500 13px var(--body); color: var(--silver-dim); }
+.play textarea { display: block; width: 100%; min-height: 72px; resize: vertical; border: 0; padding: 8px 20px 14px; background: transparent; color: var(--silver); font: 400 17px/1.5 var(--mono); }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 16px; }
+.examples button { font: 500 12px var(--mono); color: var(--silver-dim); background: transparent; border: 1px solid var(--hair); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.examples button:hover { color: var(--gold); border-color: var(--gold-deep); }
+.toks { display: flex; flex-wrap: wrap; gap: 7px; padding: 18px 20px; min-height: 96px; border-top: 1px solid var(--hair); }
+.t { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; max-width: 100%; }
+.t span { font: 400 16px/1.2 var(--mono); padding: 5px 9px; border: 1px solid var(--c); border-radius: 4px; color: var(--silver); background: color-mix(in srgb, var(--c) 9%, transparent); white-space: pre; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.t small { font: 400 11px var(--mono); color: var(--silver-faint); font-variant-numeric: tabular-nums; }
+.t:hover span, .t.sel span { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--c), 0 8px 20px -10px var(--c); }
+.t.sel small { color: var(--c); }
+@media (prefers-reduced-motion: no-preference) { .t { animation: rise 0.4s ease-out both; } }
+@keyframes rise { from { transform: translateY(6px); } to { transform: none; } }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; border-top: 1px solid var(--hair); font: 400 12px var(--mono); color: var(--silver-dim); }
+.key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 7px; }
+.inspect { padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.inspect .big { font: 400 28px/1.2 var(--mono); color: var(--silver); padding: 14px; border: 1px solid var(--hair); border-radius: 8px; text-align: center; white-space: pre; overflow-x: auto; background: var(--black); }
+.inspect dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 16px; font-size: 14px; }
+.inspect dt { color: var(--silver-dim); }
+.inspect dd { margin: 0; text-align: right; font-family: var(--mono); color: var(--silver); overflow-wrap: anywhere; }
+.inspect .hint { font-size: 13px; color: var(--silver-faint); }
+.fold { border: 1px solid var(--hair); border-radius: 12px; background: rgba(13, 15, 18, .78); overflow: hidden; }
+.fold>summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; list-style: none; cursor: pointer; padding: 16px 18px; font: 600 14px var(--body); color: var(--silver); }
+.fold>summary::-webkit-details-marker { display: none; }
+.fold>summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); flex: none; }
+.fold[open]>summary::after { content: "−"; }
+.summary-detail { margin-left: auto; color: var(--silver-dim); font: 400 12px var(--mono); text-align: right; }
+.fold-inner { padding: 0 18px 18px; }
+.source-fold, .roadmap-fold { margin-top: 12px; }
+
+/* Model */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+.split > * { min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 6px; }
+.layer { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 14px 18px; border: 1px solid var(--hair); border-radius: 10px; background: var(--onyx); }
+.layer b { font: 600 15px var(--body); white-space: nowrap; }
+.layer span { font: 400 13px var(--mono); color: var(--silver-dim); text-align: right; }
+.layer.block { flex-direction: column; align-items: stretch; gap: 10px; border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-soft), transparent); }
+.layer.block .row { display: flex; justify-content: space-between; align-items: baseline; }
+.layer.block .x { font: 500 22px var(--display); color: var(--gold); }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.parts div { padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; font-size: 13px; color: var(--silver-dim); background: var(--black); }
+.parts b { display: block; font: 600 14px var(--body); color: var(--sky); margin-bottom: 2px; }
+.parts div + div b { color: var(--green); }
+.arrow { text-align: center; color: var(--silver-faint); font-size: 13px; line-height: 1; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 13px 0; border-bottom: 1px solid var(--hair); white-space: nowrap; }
+th + th, td + td { padding-left: 14px; }
+th { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--silver-dim); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+tr.now td { color: var(--gold); font-weight: 500; }
+tr.done td { color: var(--silver); }
+.notes { display: flex; flex-direction: column; gap: 20px; margin-top: 32px; }
+.note h3 { margin-bottom: 4px; }
+.note p { color: var(--silver-dim); font-size: 15px; }
+
+/* Generations Gallery */
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
+.gallery:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 4px; border-radius: 8px; }
+.gallery-hint { display: none; }
+.card { border: 1px solid var(--hair); border-radius: 12px; background: var(--onyx); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font: 500 12px var(--mono); }
+.card-head .tag { color: var(--gold); border: 1px solid var(--gold-deep); padding: 3px 8px; border-radius: 4px; }
+.card-head .meta { color: var(--silver-faint); }
+.codebox { background: var(--black); border: 1px solid var(--hair); border-radius: 8px; padding: 14px; font: 400 13px/1.5 var(--mono); color: var(--silver); overflow-x: auto; white-space: pre; }
+.codebox em { color: var(--gold); font-style: normal; }
+.codebox .kw { color: var(--sky); }
+.card p { font-size: 13px; color: var(--silver-dim); line-height: 1.5; }
+
+/* Training */
+.chart { border: 1px solid var(--hair); border-radius: 14px; padding: 18px; background: var(--onyx); position: relative; }
+.chart-note { display: flex; align-items: center; gap: 9px; margin: -4px 0 18px; color: var(--silver-dim); font: 400 12px/1.5 var(--mono); }
+.chart-note i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.run-dashboard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 14px; }
+.run-panel { min-width: 0; padding: 20px; border: 1px solid var(--hair); border-radius: 14px; background: linear-gradient(145deg, var(--onyx-2), var(--onyx)); }
+.run-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 15px; }
+.run-top strong { display: block; color: var(--silver); font: 600 15px var(--body); }
+.run-top span { color: var(--silver-dim); font: 400 11px var(--mono); text-align: right; }
+.run-progress { height: 8px; overflow: hidden; border-radius: 99px; background: var(--hair); }
+.run-progress span { display: block; height: 100%; width: 15.2%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); box-shadow: 0 0 16px rgba(214,178,94,.3); }
+.run-progress-caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--silver-dim); font: 400 11px var(--mono); }
+.run-metrics { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; margin-top: 18px; }
+.run-metric { min-width: 0; padding: 11px 12px; border: 1px solid var(--hair); border-radius: 9px; background: rgba(6,7,8,.48); }
+.run-metric span { display: block; color: var(--silver-faint); font: 500 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.run-metric b { display: block; margin-top: 4px; color: var(--silver); font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
+.run-metric small { display: block; color: var(--silver-dim); font-size: 11px; }
+.run-note { margin-top: 12px; padding: 12px 14px; border-left: 2px solid var(--gold-deep); background: var(--gold-soft); color: var(--silver-dim); font-size: 12px; line-height: 1.55; }
+.run-note b { color: var(--silver); }
+.eval-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.eval-head h3 { font-size: 15px; }
+.eval-head p { color: var(--silver-faint); font: 400 11px var(--mono); }
+.eval-list { display: flex; flex-direction: column; gap: 9px; }
+.eval-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 12px; align-items: center; font-size: 12px; }
+.eval-row span { color: var(--silver-dim); }
+.eval-row b { color: var(--silver); font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
+.eval-row i { grid-column: 1 / -1; height: 3px; border-radius: 99px; background: linear-gradient(90deg, var(--sky), var(--green)); opacity: .75; }
+.snapshot-foot { margin-top: 12px; color: var(--silver-faint); font: 400 10px/1.5 var(--mono); }
+.chart-hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--hair); }
+.hud-item { display: flex; flex-direction: column; gap: 3px; }
+.hud-item span { font: 500 11px var(--mono); color: var(--silver-faint); letter-spacing: 0.08em; }
+.hud-item b { font: 500 18px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.chart svg { display: block; width: 100%; height: auto; cursor: crosshair; user-select: none; }
+.chart text { fill: var(--silver-faint); font: 400 11px var(--mono); pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 14px; font: 400 13px var(--mono); color: var(--silver-dim); }
+.legend i { display: inline-block; width: 18px; height: 2px; margin-right: 8px; vertical-align: middle; }
+.readout { margin-top: 12px; font: 400 13px var(--mono); color: var(--silver-dim); min-height: 22px; }
+.readout b { color: var(--gold); font-weight: 600; }
+
+/* Data */
+.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--hair); }
+.bar span { display: block; min-width: 4px; }
+.sources { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); column-gap: 32px; }
+.sources li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.sources i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+.sources small { display: block; color: var(--silver-dim); font-size: 13px; }
+.sources .n { font: 400 14px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.pledge { margin-top: 18px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 15px 18px; border: 1px solid var(--gold-deep); border-radius: 12px; background: linear-gradient(120deg, var(--gold-soft), transparent 60%); }
+.pledge .seal { font: 500 34px/1 var(--display); color: var(--gold); }
+.pledge div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+/* Roadmap */
+.road { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.road li { padding: 15px; border: 1px solid var(--hair); border-radius: 12px; background: var(--onyx); display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.road .v { font: 500 24px/1 var(--display); }
+.road .s { font: 500 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.road p { font-size: 13px; color: var(--silver-dim); }
+.road .done .v { color: var(--silver); }
+.road .done .s { color: var(--green); }
+.road .now { border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-soft), var(--onyx)); }
+.road .now .v, .road .now .s { color: var(--gold); }
+.road .next .v { color: var(--silver-dim); }
+.road .next .s { color: var(--sky); }
+
+/* FAQ */
+.faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 48px; }
+.faq details { border-bottom: 1px solid var(--hair); padding: 13px 0; }
+.faq summary { cursor: pointer; font: 600 16px var(--body); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); }
+.faq details[open] summary::after { content: "−"; }
+.faq p { margin-top: 10px; color: var(--silver-dim); font-size: 15px; }
+
+footer { padding-block: 30px 36px; border-top: 1px solid var(--hair); color: var(--silver-dim); font-size: 13px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; }
+footer .mark svg { width: 28px; height: 28px; }
+footer .wordmark { font-size: 15px; }
+@media (max-width: 600px) {
+  section { padding-block: 42px; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding-block: 32px 42px; gap: 22px; }
+  .hero-text { gap: 15px; }
+  .hero h1 { font-size: clamp(44px, 13vw, 68px); }
+  .lede { font-size: 17px; }
+  .facts { gap: 12px 20px; }
+  .fact b { font-size: 24px; }
+  .chart { padding: 12px; }
+  .chart-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .hud-item b { font-size: 15px; overflow-wrap: anywhere; }
+  .readout { font-size: 11px; }
+  .card { padding: 17px; }
+  .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin-right: -22px; padding: 0 22px 8px 0; }
+  .gallery .card { flex: 0 0 min(86vw, 360px); scroll-snap-align: start; }
+  .gallery-hint { display: block; margin-top: 8px; color: var(--silver-faint); font: 400 11px var(--mono); }
+  .road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .road li { padding: 12px; }
+  .road p { font-size: 12px; }
+  .summary-detail { font-size: 11px; }
+  .run-dashboard { grid-template-columns: minmax(0,1fr); }
+  .run-panel { padding: 15px; }
+  .run-metric b { font-size: 18px; }
+  .fold>summary { padding: 14px; gap: 8px; }
+  .fold-inner { padding: 0 14px 14px; }
+  .play-top { padding: 13px 15px; }
+  .gallery { scrollbar-width: thin; }
+}
+@media (min-width: 601px) and (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; } .road { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+@media (max-width: 420px) { nav .wordmark { font-size: 16px; letter-spacing: 0.1em; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="zx-gold" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="110" y2="110"><stop offset="0" stop-color="#f3dc9b"/><stop offset="0.5" stop-color="#d6b25e"/><stop offset="1" stop-color="#a8873a"/></linearGradient>
+    <linearGradient id="zx-silver" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="116"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8e959f"/></linearGradient>
+    <symbol id="emblem" viewBox="0 0 120 120">
+      <path d="M60 4 L112 32 V88 L60 116 L8 88 V32 Z" fill="none" stroke="url(#zx-silver)" stroke-width="2.2"/>
+      <circle cx="60" cy="60" r="40" fill="none" stroke="url(#zx-gold)" stroke-width="2"/>
+      <g stroke="#d6b25e" stroke-width="2.5" stroke-linecap="round">
+        <line x1="60" y1="17" x2="60" y2="23"/><line x1="90.4" y1="29.6" x2="86.2" y2="33.8"/><line x1="103" y1="60" x2="97" y2="60"/><line x1="90.4" y1="90.4" x2="86.2" y2="86.2"/>
+        <line x1="60" y1="103" x2="60" y2="97"/><line x1="29.6" y1="90.4" x2="33.8" y2="86.2"/><line x1="17" y1="60" x2="23" y2="60"/><line x1="29.6" y1="29.6" x2="33.8" y2="33.8"/>
+      </g>
+      <text x="60" y="76" text-anchor="middle" font-family="'Bodoni Moda', Didot, Georgia, serif" font-size="46" font-weight="500" fill="url(#zx-silver)">Z</text>
+    </symbol>
+  </defs>
+</svg>
+<nav>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="ZYRNEXA home"><svg aria-hidden="true"><use href="#emblem"/></svg><span class="wordmark">ZYRN<em>EX</em>A</span></a>
+    <ul>
+      <li><a href="#research">Run</a></li>
+      <li><a href="#model">Model</a></li>
+      <li><a href="#samples">Samples</a></li>
+      <li><a href="#training">Training</a></li>
+      <li><a href="#data">Data</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="top">
+  <div class="wrap hero">
+    <div class="hero-text">
+      <div class="lockup">
+        <img class="mascot" src="nexling.svg" alt="Nexling, ZYRNEXA's mascot">
+        <div><div class="wordmark">ZYRN<em>EX</em>A</div><div class="est">EST. 2026 · MODEL V5</div></div>
+      </div>
+      <span class="status"><i></i>V5-125M · reported step 4,650</span>
+      <h1><span class="silver-text">A language model grown from</span> <em class="gold-text">random weights.</em></h1>
+      <p class="lede">An independent language model project, initialized from random weights and trained on human-written, openly licensed material. V5 brings RoPE, SwiGLU, RMSNorm, and a longer context window to a custom PyTorch training stack.</p>
+      <div class="hero-actions"><a class="action primary" href="#research">Latest run stats <span aria-hidden="true">↓</span></a><a class="action" href="#samples">See raw outputs <span aria-hidden="true">↗</span></a></div>
+      <div class="facts">
+        <div class="fact"><b>91.1M</b><span>params (V5-125M active)</span></div>
+        <div class="fact"><b>1,024</b><span>context window (RoPE)</span></div>
+        <div class="fact"><b>4,650</b><span>current step reported</span></div>
+        <div class="fact"><b>8,000</b><span>byte-level vocabulary</span></div>
+      </div>
+    </div>
+
+    <details class="play">
+      <summary class="play-top"><span>Try the live tokenizer · <b>8,000-token vocabulary</b></span><span id="count">0 tokens</span></summary>
+      <div class="play-body">
+        <div class="play-main">
+          <label for="input">Type anything</label>
+          <textarea id="input" spellcheck="false">ZYRNEXA learns to read Python, SQL and 100% human text.</textarea>
+          <div class="examples" aria-label="Examples">
+            <button type="button" data-ex="def read_file(path):&#10;    with open(path) as f:&#10;        return f.read()">Python</button>
+            <button type="button" data-ex="SELECT name, email FROM users WHERE active = true LIMIT 10;">SQL</button>
+            <button type="button" data-ex="GET /login HTTP/1.1&#10;Host: example.com&#10;Cookie: session=abc123">HTTP</button>
+            <button type="button" data-ex="Maayong buntag! Kumusta ka karon?">Bisaya</button>
+            <button type="button" data-ex="Ship it 🚀 at 9:30, test it ✅">Emoji</button>
+          </div>
+          <div class="toks" id="toks" aria-live="polite"></div>
+          <div class="key">
+            <span><i style="background: var(--sky)"></i>word</span>
+            <span><i style="background: var(--gold)"></i>long learned piece</span>
+            <span><i style="background: var(--green)"></i>number</span>
+            <span><i style="background: var(--orange)"></i>symbol</span>
+            <span><i style="background: var(--silver-faint)"></i>space</span>
+          </div>
+        </div>
+        <aside class="inspect" aria-live="polite">
+          <div class="big" id="inBig">·</div>
+          <dl>
+            <dt>Token id</dt><dd id="inId">–</dd>
+            <dt>Kind</dt><dd id="inKind">–</dd>
+            <dt>Bytes</dt><dd id="inBytes">–</dd>
+            <dt>Position</dt><dd id="inPos">–</dd>
+          </dl>
+          <p class="hint" id="inHint">Select any token to inspect it.</p>
+        </aside>
+      </div>
+    </details>
+  </div>
+
+  <section id="research">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Run Snapshot</span>
+        <h2>Progress, <em class="gold-text">with context.</em></h2>
+        <p class="dim">Current step is from the latest supplied log. Validation and per-source scores are from the last evaluation at step 4,000.</p>
+      </div>
+      <div class="run-dashboard">
+        <div class="run-panel">
+          <div class="run-top"><strong>ZYRNEXA V5-125M</strong><span>RUNNING · STEP 4,650 REPORTED</span></div>
+          <div class="run-progress" role="progressbar" aria-label="Reported progress toward the 1 billion token target" aria-valuemin="0" aria-valuemax="100" aria-valuenow="15.2" aria-valuetext="15.2 percent of the 1 billion token target"><span></span></div>
+          <div class="run-progress-caption"><span>152.4M nominal token positions</span><span>15.2% · 1.0B target</span></div>
+          <div class="run-metrics">
+            <div class="run-metric"><span>Training loss</span><b>2.1589</b><small>step 4,650</small></div>
+            <div class="run-metric"><span>Validation loss</span><b>2.8289</b><small>best · step 4,000</small></div>
+            <div class="run-metric"><span>Throughput</span><b>12,216</b><small>tok/s · step 4,650</small></div>
+            <div class="run-metric"><span>VRAM peak</span><b>6.9 GB</b><small>allocator high-water mark</small></div>
+          </div>
+          <div class="run-note"><b>1B training-token target.</b> The sampler draws windows with replacement, so this is processed token exposure, not 1B unique tokens. The same corpus is revisited during training.</div>
+          <div class="snapshot-foot">Last evaluation: step 4,000 · 11,436 sec elapsed. Latest supplied step: 4,650 · ETA 19.3 h · snapshot, not a live feed. Checkpoints save every 1,000 steps; the next is expected at 5,000. The 30,518-step target may require resuming if Kaggle ends this session.</div>
+        </div>
+        <div class="run-panel">
+          <div class="eval-head"><h3>Validation by source</h3><p>Step 4,000 · bits per byte · lower is better</p></div>
+          <div class="eval-list">
+            <div class="eval-row"><span>CPython library</span><b>0.949</b><i style="width:63.3%"></i></div>
+            <div class="eval-row"><span>Python docs</span><b>0.957</b><i style="width:63.8%"></i></div>
+            <div class="eval-row"><span>PostgreSQL</span><b>1.048</b><i style="width:69.9%"></i></div>
+            <div class="eval-row"><span>RFCs</span><b>1.063</b><i style="width:70.9%"></i></div>
+            <div class="eval-row"><span>Simple English Wikipedia</span><b>1.157</b><i style="width:77.1%"></i></div>
+            <div class="eval-row"><span>OWASP</span><b>1.211</b><i style="width:80.7%"></i></div>
+            <div class="eval-row"><span>V3 corpus</span><b>0.979</b><i style="width:65.3%"></i></div>
+          </div>
+          <p class="snapshot-foot">Mean validation loss improved 3.1278 → 2.8289 from step 2,000 to 4,000; all seven per-source scores also decreased.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="model">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Architecture</span>
+        <h2>Modern transformer, <em class="gold-text">scaled from scratch.</em></h2>
+        <p class="dim">Upgraded for V5: Rotary Positional Embeddings, SwiGLU activations, and RMSNorm pre-normalization for clean scaling toward 1B parameters.</p>
+      </div>
+      <details class="fold">
+        <summary><span>Model specs &amp; architecture</span><span class="summary-detail">91.1M · 12 layers · 1,024 context</span></summary>
+        <div class="fold-inner">
+      <div class="split">
+        <div class="stack" aria-label="Architecture layout">
+          <div class="layer"><b>Token IDs</b><span>Byte-level BPE (vocab 8,000)</span></div>
+          <div class="arrow">↓</div>
+          <div class="layer"><b>Embeddings + RoPE</b><span>Rotary positional frequencies (dynamic length)</span></div>
+          <div class="arrow">↓</div>
+          <div class="layer block">
+            <div class="row"><b>Transformer block</b><span class="x">× 12</span></div>
+            <div class="parts">
+              <div><b>Attention</b>12 heads, causal RoPE, intra-document mask</div>
+              <div><b>SwiGLU MLP</b>768 → 2,048 → 768, RMSNorm</div>
+            </div>
+          </div>
+          <div class="arrow">↓</div>
+          <div class="layer"><b>Output Head</b><span>Tied input/output weights, RMSNorm</span></div>
+          <div class="arrow">↓</div>
+          <div class="layer"><b>Next Token Logits</b><span>Cross-entropy over vocabulary</span></div>
+        </div>
+        <div>
+          <div class="tbl"><table>
+            <thead><tr><th>Model</th><th class="r">Params</th><th class="r">Ctx</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr class="done"><td>V3</td><td class="r">1.85M</td><td class="r">256</td><td>Done</td></tr>
+              <tr class="done"><td>V4-XL</td><td class="r">29.34M</td><td class="r">512</td><td>Val 2.80</td></tr>
+              <tr class="now"><td>V5-125M</td><td class="r">91.10M</td><td class="r">1,024</td><td>Training</td></tr>
+              <tr class="next"><td>V5-1B</td><td class="r">1,143.0M</td><td class="r">2,048</td><td>TRC applied</td></tr>
+            </tbody>
+          </table></div>
+          <div class="notes">
+            <div class="note"><h3>RoPE Position Encoding</h3><p>Rotary Position Embeddings rotate Q and K tensors in 2D planes, preserving relative distance without fixed positional embedding tables.</p></div>
+            <div class="note"><h3>SwiGLU & RMSNorm</h3><p>Swish-Gated Linear Units replace standard GELU for sharper representation learning, normalized by Root Mean Square LayerNorm.</p></div>
+            <div class="note"><h3>Strict Document Isolation</h3><p>Attention never leaks across document boundaries, preventing impossible next-document token penalties during training.</p></div>
+          </div>
+        </div>
+      </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="samples">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Real Generations</span>
+        <h2>Unfiltered outputs <em class="gold-text">from random noise.</em></h2>
+        <p class="dim">Raw completions from checkpoint logs. Syntax and factual accuracy are still limited.</p>
+      </div>
+      <div class="gallery" tabindex="0" aria-label="Generation samples; scroll horizontally on small screens">
+        <div class="card">
+          <div class="card-head"><span class="tag">Python Continuation</span><span class="meta">V5-125M · Step 4,000</span></div>
+          <div class="codebox">def read_file(path):
+    """Copy up to the file's contents.
+
+    When Python uses a user-supplied package, the filesystem is
+    automatically closed when the m</div>
+          <p>Prompt: <code>def read_file(path):</code>. The model produces a docstring-like continuation, but the text is incomplete and semantically odd.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="tag">English Prose</span><span class="meta">V5-125M · Step 4,000</span></div>
+          <div class="codebox">"The internet is an Internet technology software for the use of digital media, as well as the use of computer data to store information about digital content.  T"</div>
+          <p>Prompt: <code>The internet is</code>. Raw checkpoint output with a more sustained sentence, but still confused and not factually reliable.</p>
+        </div>
+        <div class="card">
+          <div class="card-head"><span class="tag">SFT Chat Assistant</span><span class="meta">V4-XL SFT · Step 900</span></div>
+          <div class="codebox"><span class="kw">User:</span> What is the capital of France?
+<span class="kw">Assistant:</span> The capital of France is Paris.</div>
+          <p>Trained on 15,869 human-written conversations (Dolly-15k + OpenAssistant). Successfully adopts assistant tone and single-turn direct answering.</p>
+        </div>
+      </div>
+      <p class="gallery-hint">Swipe to browse more generations <span aria-hidden="true">→</span></p>
+    </div>
+  </section>
+
+  <section id="training">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Training Loss & Convergence</span>
+        <h2>Every logged step, <em class="gold-text">in view.</em></h2>
+        <p class="dim">Loss measures token prediction error. Random guessing among 8,000 tokens starts at ln(8000) ≈ 8.98. Scrub the recorded points; the missing step 2,000–4,000 interval is left blank.</p>
+      </div>
+      <details class="fold">
+        <summary><span>Interactive training curve</span><span class="summary-detail">Latest eval · step 4,000 · val 2.8289</span></summary>
+        <div class="fold-inner">
+      <div class="chart">
+        <div class="chart-hud">
+          <div class="hud-item"><span>LAST LOGGED STEP</span><b id="hudStep">4,650 / 30,518</b></div>
+          <div class="hud-item"><span>TRAINING LOSS</span><b id="hudLoss" class="gold-text">2.1589</b></div>
+          <div class="hud-item"><span>THROUGHPUT</span><b id="hudTps">12,216 tok/s</b></div>
+          <div class="hud-item"><span>LOG MILESTONE</span><b id="hudNote">Step 4,650 · no eval</b></div>
+        </div>
+        <p class="chart-note"><i aria-hidden="true"></i>Captured log points only · step 0–2,000 and 4,000–4,650 · not a live feed</p>
+        <svg id="chart" viewBox="0 0 720 300" role="img" aria-label="Interactive training loss curve for ZYRNEXA V5-125M with a missing log interval from step 2,000 to 4,000"></svg>
+        <div class="legend">
+          <span><i style="background: var(--gold)"></i>V5-125M Training Loss</span>
+          <span><i style="background: var(--sky); border-top: 1px dashed var(--sky)"></i>V4-XL Final Baseline (2.80)</span>
+          <span><i style="background: var(--green); border-radius: 50%; width: 8px; height: 8px"></i>Validation Checkpoints (4.11 → 3.13 → 2.83)</span>
+        </div>
+        <div class="readout" id="readout">Scrub or tap anywhere on the graph to explore any step.</div>
+      </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="data">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Data</span>
+        <h2>Written by people, <em class="gold-text">openly licensed.</em></h2>
+        <p class="dim">The current training corpus contains seven openly licensed, human-written sources. Additional programming and security sources are planned for acquisition.</p>
+      </div>
+      <div class="bar" id="bar" role="img" aria-label="Share of tokens by source"></div>
+      <details class="fold source-fold">
+        <summary><span>Corpus sources</span><span class="summary-detail">7 sources · 93.94M tokens</span></summary>
+        <div class="fold-inner"><ul class="sources" id="sources"></ul></div>
+      </details>
+      <div class="pledge"><span class="seal">§</span><div><h3>Human-written training text</h3><p class="dim">The current corpus uses openly licensed human writing; no AI-generated training text.</p></div></div>
+      <details class="fold roadmap-fold" id="roadmap">
+        <summary><span>Roadmap</span><span class="summary-detail">V5-125M training · 1.14B target</span></summary>
+        <div class="fold-inner"><ol class="road">
+        <li class="done"><span class="s">Done</span><span class="v">V1–V3</span><p>Initial tokenizers and small architectures. Proved the absolute necessity of scaling data beyond 100K tokens.</p></li>
+        <li class="done"><span class="s">Done</span><span class="v">V4 Base & Chat</span><p>29.3M parameter model trained on 300M tokens (val loss 2.80) + SFT chat fine-tuning on 15,869 conversations.</p></li>
+        <li class="now"><span class="s">Running</span><span class="v">V5 · 125M</span><p>91.1M params, RoPE, SwiGLU, RMSNorm, 1,024 context, targeting 1 Billion training tokens on Tesla T4.</p></li>
+        <li class="next"><span class="s">Target</span><span class="v">V5 · 1B</span><p>1.14B params on Google TPU Research Cloud (TRC), trained on 10B–20B tokens of code and defensive security.</p></li>
+        </ol></div>
+      </details>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Questions</span>
+        <h2>Plainly answered.</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Is ZYRNEXA built on another company's model?</summary><p>No. It starts from pure random weights. No Llama, Qwen, Mistral, GPT, or any other pretrained foundation checkpoint is ever used.</p></details>
+        <details><summary>What makes V5 different from V4?</summary><p>V5 upgrades the core architecture from standard transformer blocks to modern production standards: Rotary Position Embeddings (RoPE), SwiGLU activation, RMSNorm, and doubled context length (1,024 tokens).</p></details>
+        <details><summary>How good is the model right now?</summary><p>Honest assessment: It produces fluent syntax, proper indentation, and grammatical English. However, factual accuracy and complex logic are still emerging as training scales.</p></details>
+        <details><summary>Who is building ZYRNEXA?</summary><p>Prince AJ Cuyos, a student and software developer, building an open-weights educational language model with AI pair programming tools on free-tier compute resources.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="Back to top"><svg aria-hidden="true"><use href="#emblem"/></svg><span class="wordmark">ZYRN<em>EX</em>A</span></a>
+    <span>A project by <a href="https://prince-aj-cuyos.princeajycuyos28.workers.dev/">Prince AJ Cuyos</a>. Openly licensed data and reproducible architecture.</span>
+  </div>
+</footer>
+
+<script src="tokenizer.js"></script>
+<script>
+(function () {
+  "use strict";
+  const css = getComputedStyle(document.documentElement);
+  const C = name => css.getPropertyValue(name).trim();
+
+  // ---------- Tokenizer playground ----------
+  const input = document.getElementById("input");
+  const toksEl = document.getElementById("toks");
+  const countEl = document.getElementById("count");
+  const inBig = document.getElementById("inBig"), inId = document.getElementById("inId"),
+        inKind = document.getElementById("inKind"), inBytes = document.getElementById("inBytes"),
+        inPos = document.getElementById("inPos"), inHint = document.getElementById("inHint");
+  const enc = new TextEncoder();
+  let tok = null;
+
+  function kindOf(piece) {
+    const core = piece.trim();
+    if (!core) return ["space", "--silver-faint"];
+    if (core.length >= 4 && /^[\p{L}_]+$/u.test(core)) return ["long learned piece", "--gold"];
+    if (/^\p{Nd}+$/u.test(core)) return ["number", "--green"];
+    if (/^[\p{L}\p{M}_]+$/u.test(core)) return ["word", "--sky"];
+    return ["symbol", "--orange"];
+  }
+  const visible = s => s.replace(/ /g, "·").replace(/\n/g, "↵").replace(/\t/g, "→");
+
+  function select(btn) {
+    toksEl.querySelectorAll(".t.sel").forEach(b => b.classList.remove("sel"));
+    btn.classList.add("sel");
+    const id = +btn.dataset.id, piece = tok.tokenText(id);
+    inBig.textContent = visible(piece) || "·";
+    inId.textContent = id;
+    inKind.textContent = btn.dataset.kind;
+    inBytes.textContent = Array.from(enc.encode(piece), b => b.toString(16).padStart(2, "0")).join(" ") || "–";
+    inPos.textContent = (+btn.dataset.pos + 1) + " of " + toksEl.children.length;
+    inHint.textContent = id >= 260 ? "Learned by merging smaller pieces during training." : "A single raw byte, one of the 256 starting tokens.";
+  }
+
+  function render(text) {
+    if (!tok) return;
+    const ids = tok.encode(text);
+    countEl.textContent = text.length.toLocaleString() + " characters · " + ids.length.toLocaleString() + " tokens";
+    const frag = document.createDocumentFragment();
+    ids.slice(0, 400).forEach((id, i) => {
+      const piece = tok.tokenText(id);
+      const [kind, color] = kindOf(piece);
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "t";
+      b.dataset.id = id; b.dataset.pos = i; b.dataset.kind = kind;
+      b.style.setProperty("--c", C(color));
+      b.style.animationDelay = Math.min(i * 16, 560) + "ms";
+      b.setAttribute("aria-label", "Token " + (i + 1) + ": " + JSON.stringify(piece) + ", id " + id);
+      const s = document.createElement("span"); s.textContent = visible(piece);
+      const n = document.createElement("small"); n.textContent = id;
+      b.append(s, n);
+      frag.appendChild(b);
+    });
+    toksEl.replaceChildren(frag);
+    if (toksEl.firstElementChild) select(toksEl.firstElementChild);
+    else { inBig.textContent = "·"; inId.textContent = inKind.textContent = inBytes.textContent = inPos.textContent = "–"; inHint.textContent = "Type something to see its tokens."; }
+  }
+
+  toksEl.addEventListener("click", e => { const b = e.target.closest(".t"); if (b) select(b); });
+  const fit = () => { input.style.height = "auto"; input.style.height = (input.scrollHeight + 2) + "px"; };
+  input.addEventListener("input", () => { fit(); render(input.value); });
+  document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => { input.value = b.dataset.ex; fit(); render(input.value); }));
+  window.addEventListener("resize", fit);
+  fit();
+
+  fetch("tokenizer.json")
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { tok = ZyrnexaTokenizer.create(d.merges); render(input.value); })
+    .catch(() => { inHint.textContent = "The tokenizer could not load. Refresh the page to try again."; countEl.textContent = "offline"; });
+
+  // ---------- Loss chart (V5-125M Training Progress) ----------
+  const train = [
+    { s: 0, loss: 8.98, note: "Random Initialization ln(8000)", tps: "-", vram: "2.7GB" },
+    { s: 50, loss: 8.5837, note: "First 50 steps · Initial spacing", tps: "11,124", vram: "2.7GB" },
+    { s: 100, loss: 7.6363, note: "Common vowels & letters", tps: "9,954", vram: "2.7GB" },
+    { s: 150, loss: 6.7885, note: "Word prefixes & suffixes", tps: "9,707", vram: "2.7GB" },
+    { s: 200, loss: 6.2017, note: "Short words (the, of, is)", tps: "9,693", vram: "2.7GB" },
+    { s: 250, loss: 5.7478, note: "Punctuation & numbers", tps: "9,673", vram: "2.7GB" },
+    { s: 300, loss: 5.3079, note: "Multi-word coherence", tps: "9,666", vram: "2.7GB" },
+    { s: 350, loss: 5.0623, note: "Sentence starts & capitalization", tps: "9,653", vram: "2.7GB" },
+    { s: 400, loss: 4.8160, note: "Technical documentation vocab", tps: "9,681", vram: "2.7GB" },
+    { s: 450, loss: 4.6680, note: "Python keywords (def, return)", tps: "9,694", vram: "2.7GB" },
+    { s: 500, loss: 4.4275, note: "Warmup halfway point · Sub-4.5", tps: "9,698", vram: "2.7GB" },
+    { s: 550, loss: 4.2925, note: "4-space indentation structure", tps: "9,670", vram: "2.7GB" },
+    { s: 600, loss: 4.2007, note: "RFC & protocol terminology", tps: "9,675", vram: "2.7GB" },
+    { s: 650, loss: 4.0583, note: "Approaching 4.0 threshold", tps: "9,733", vram: "2.7GB" },
+    { s: 700, loss: 3.9190, note: "Broke sub-4.0 barrier", tps: "9,680", vram: "2.7GB" },
+    { s: 750, loss: 3.8820, note: "Stable gradient updates", tps: "9,650", vram: "2.7GB" },
+    { s: 800, loss: 3.7562, note: "Gradient norm down to 1.31", tps: "9,692", vram: "2.7GB" },
+    { s: 850, loss: 3.7363, note: "Predictable descent", tps: "9,726", vram: "2.7GB" },
+    { s: 900, loss: 3.6113, note: "Complex imports & libraries", tps: "9,725", vram: "2.7GB" },
+    { s: 950, loss: 3.6131, note: "Syntactic precision", tps: "9,727", vram: "2.7GB" },
+    { s: 1000, loss: 3.5247, note: "Milestone Checkpoint · Val 4.10", tps: "9,729", vram: "2.7GB" },
+    { s: 1050, loss: 3.4721, note: "Training resumed after evaluation", tps: "12,166", vram: "6.9GB" },
+    { s: 1100, loss: 3.3393, note: "Loss below 3.4", tps: "12,313", vram: "6.9GB" },
+    { s: 1150, loss: 3.2820, note: "Continued descent", tps: "12,337", vram: "6.9GB" },
+    { s: 1200, loss: 3.2251, note: "Step 1,200", tps: "12,346", vram: "6.9GB" },
+    { s: 1250, loss: 3.1116, note: "Loss below 3.2", tps: "12,311", vram: "6.9GB" },
+    { s: 1300, loss: 3.1089, note: "Step 1,300", tps: "12,331", vram: "6.9GB" },
+    { s: 1350, loss: 3.0169, note: "Loss below 3.1", tps: "12,347", vram: "6.9GB" },
+    { s: 1400, loss: 2.9890, note: "Loss below 3.0", tps: "12,354", vram: "6.9GB" },
+    { s: 1450, loss: 2.9065, note: "Step 1,450", tps: "12,353", vram: "6.9GB" },
+    { s: 1500, loss: 2.8765, note: "Step 1,500", tps: "12,295", vram: "6.9GB" },
+    { s: 1550, loss: 2.8723, note: "Step 1,550", tps: "12,195", vram: "6.9GB" },
+    { s: 1600, loss: 2.8252, note: "Step 1,600", tps: "12,229", vram: "6.9GB" },
+    { s: 1650, loss: 2.8108, note: "Step 1,650", tps: "12,236", vram: "6.9GB" },
+    { s: 1700, loss: 2.7705, note: "Step 1,700", tps: "12,215", vram: "6.9GB" },
+    { s: 1750, loss: 2.7101, note: "Step 1,750", tps: "12,199", vram: "6.9GB" },
+    { s: 1800, loss: 2.7513, note: "Step 1,800", tps: "12,195", vram: "6.9GB" },
+    { s: 1850, loss: 2.6584, note: "Step 1,850", tps: "12,197", vram: "6.9GB" },
+    { s: 1900, loss: 2.6946, note: "Step 1,900", tps: "12,185", vram: "6.9GB" },
+    { s: 1950, loss: 2.6569, note: "Step 1,950", tps: "12,185", vram: "6.9GB" },
+    { s: 2000, loss: 2.6488, note: "Validation 3.1278", tps: "12,189", vram: "6.9GB" },
+    { s: 4000, loss: 2.2932, note: "Best validation 2.8289", tps: "12,176", vram: "6.9GB" },
+    { s: 4050, loss: 2.2537, note: "Step 4,050", tps: "12,071", vram: "6.9GB" },
+    { s: 4100, loss: 2.2271, note: "Step 4,100", tps: "12,231", vram: "6.9GB" },
+    { s: 4150, loss: 2.2042, note: "Step 4,150", tps: "12,242", vram: "6.9GB" },
+    { s: 4200, loss: 2.2311, note: "Step 4,200", tps: "12,220", vram: "6.9GB" },
+    { s: 4250, loss: 2.1980, note: "Step 4,250", tps: "12,202", vram: "6.9GB" },
+    { s: 4300, loss: 2.1783, note: "Step 4,300", tps: "12,192", vram: "6.9GB" },
+    { s: 4350, loss: 2.1996, note: "Step 4,350", tps: "12,184", vram: "6.9GB" },
+    { s: 4400, loss: 2.2080, note: "Step 4,400", tps: "12,186", vram: "6.9GB" },
+    { s: 4450, loss: 2.1972, note: "Step 4,450", tps: "12,197", vram: "6.9GB" },
+    { s: 4500, loss: 2.1886, note: "Step 4,500", tps: "12,296", vram: "6.9GB" },
+    { s: 4550, loss: 2.1560, note: "Step 4,550", tps: "12,300", vram: "6.9GB" },
+    { s: 4600, loss: 2.1875, note: "Step 4,600", tps: "12,247", vram: "6.9GB" },
+    { s: 4650, loss: 2.1589, note: "Latest supplied step · ETA 19.3 h", tps: "12,216", vram: "6.9GB" }
+  ];
+  const evals = [[1000, 4.1068], [2000, 3.1278], [4000, 2.8289]];
+
+  const svg = document.getElementById("chart"), readout = document.getElementById("readout");
+  const hudStep = document.getElementById("hudStep"),
+        hudLoss = document.getElementById("hudLoss"),
+        hudTps = document.getElementById("hudTps"),
+        hudNote = document.getElementById("hudNote");
+
+  const L = 48, R = 690, T = 20, B = 250, maxS = 4650;
+  const x = s => L + (s / maxS) * (R - L);
+  const y = v => B - ((v - 1.8) / (9.2 - 1.8)) * (B - T);
+  const NS = "http://www.w3.org/2000/svg";
+  const add = (tag, a, txt) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in a) e.setAttribute(k, a[k]);
+    if (txt != null) e.textContent = txt;
+    svg.appendChild(e);
+    return e;
+  };
+
+  const defs = add("defs", {});
+  const grad = document.createElementNS(NS, "linearGradient");
+  grad.setAttribute("id", "gfill"); grad.setAttribute("x1", "0"); grad.setAttribute("y1", "0"); grad.setAttribute("x2", "0"); grad.setAttribute("y2", "1");
+  [["0", "0.26"], ["1", "0"]].forEach(([o, a]) => {
+    const st = document.createElementNS(NS, "stop");
+    st.setAttribute("offset", o);
+    st.setAttribute("stop-color", C("--gold"));
+    st.setAttribute("stop-opacity", a);
+    grad.appendChild(st);
+  });
+  defs.appendChild(grad);
+
+  // Horizontal Grid Lines & Labels
+  for (const v of [2, 3, 4, 5, 6, 7, 8, 9]) {
+    add("line", { x1: L, x2: R, y1: y(v), y2: y(v), stroke: C("--hair"), "stroke-dasharray": v === 3 ? "none" : "2 2" });
+    add("text", { x: L - 10, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(0));
+  }
+
+  // Baseline reference line for V4-XL (2.80)
+  add("line", { x1: L, x2: R, y1: y(2.80), y2: y(2.80), stroke: C("--sky"), "stroke-width": 1.2, "stroke-dasharray": "4 4", opacity: "0.7" });
+  add("text", { x: R - 4, y: y(2.80) - 6, "text-anchor": "end", fill: C("--sky"), "font-size": "10px" }, "V4-XL Target (2.80)");
+
+  // X-Axis Step Labels
+  for (const s of [0, 1000, 2000, 3000, 4000]) {
+    add("text", { x: x(s), y: B + 20, "text-anchor": "middle" }, "Step " + s.toLocaleString());
+  }
+
+  // Keep the unlogged step 2,000–4,000 interval blank instead of interpolating it.
+  const path = pts => pts.map((p, i) => (i ? "L" : "M") + x(p.s).toFixed(1) + " " + y(p.loss).toFixed(1)).join(" ");
+  const segments = [train.filter(pt => pt.s <= 2000), train.filter(pt => pt.s >= 4000)];
+  segments.forEach(segment => {
+    if (!segment.length) return;
+    const first = segment[0], last = segment[segment.length - 1];
+    add("path", { d: path(segment) + " L" + x(last.s) + " " + B + " L" + x(first.s) + " " + B + " Z", fill: "url(#gfill)" });
+    add("path", { d: path(segment), fill: "none", stroke: C("--gold"), "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  });
+
+  // Draw points along the curve
+  train.forEach(pt => {
+    add("circle", { cx: x(pt.s), cy: y(pt.loss), r: 2.5, fill: C("--gold") });
+  });
+
+  // Validation Checkpoint Circle
+  evals.forEach(ev => {
+    add("circle", { cx: x(ev[0]), cy: y(ev[1]), r: 5.5, fill: C("--green"), stroke: C("--onyx"), "stroke-width": 2 });
+    add("text", { x: x(ev[0]) - 8, y: y(ev[1]) - 10, "text-anchor": "end", fill: C("--green"), "font-weight": "600", "font-size": "11px" }, "Val " + ev[1].toFixed(2));
+  });
+
+  // Interactive Hover Scrubber Elements
+  const latest = train[train.length - 1];
+  const guideLine = add("line", { x1: x(latest.s), x2: x(latest.s), y1: T, y2: B, stroke: C("--gold"), "stroke-width": 1.2, "stroke-dasharray": "3 3", opacity: "0.8" });
+  const haloCircle = add("circle", { cx: x(latest.s), cy: y(latest.loss), r: 9, fill: "rgba(214, 178, 94, 0.25)" });
+  const activeDot = add("circle", { cx: x(latest.s), cy: y(latest.loss), r: 4.5, fill: C("--gold"), stroke: C("--onyx"), "stroke-width": 1.5 });
+
+  // Floating Tooltip Group inside SVG
+  const tipG = add("g", { transform: `translate(${x(latest.s)}, ${y(latest.loss)})` });
+  const tipBg = document.createElementNS(NS, "rect");
+  tipBg.setAttribute("rx", "6");
+  tipBg.setAttribute("fill", "rgba(6, 7, 8, 0.94)");
+  tipBg.setAttribute("stroke", C("--gold-deep"));
+  tipBg.setAttribute("stroke-width", "1");
+  tipBg.setAttribute("height", "40");
+  tipG.appendChild(tipBg);
+
+  const tipText1 = document.createElementNS(NS, "text");
+  tipText1.setAttribute("x", "10");
+  tipText1.setAttribute("y", "16");
+  tipText1.setAttribute("fill", C("--silver"));
+  tipText1.setAttribute("font-weight", "600");
+  tipText1.setAttribute("font-size", "11px");
+  tipG.appendChild(tipText1);
+
+  const tipText2 = document.createElementNS(NS, "text");
+  tipText2.setAttribute("x", "10");
+  tipText2.setAttribute("y", "31");
+  tipText2.setAttribute("fill", C("--silver-dim"));
+  tipText2.setAttribute("font-size", "10px");
+  tipG.appendChild(tipText2);
+
+  function updateHUD(pt) {
+    if (hudStep) hudStep.textContent = `${pt.s.toLocaleString()} / 30,518`;
+    if (hudLoss) hudLoss.textContent = pt.loss.toFixed(4);
+    if (hudTps) hudTps.textContent = pt.tps !== "-" ? `${pt.tps} tok/s` : "-";
+    if (hudNote) hudNote.textContent = pt.note;
+
+    if (readout) readout.innerHTML = `Step <b>${pt.s.toLocaleString()}</b>: Loss <b>${pt.loss.toFixed(4)}</b> · ${pt.note}`;
+
+    const px = x(pt.s);
+    const py = y(pt.loss);
+    guideLine.setAttribute("x1", px);
+    guideLine.setAttribute("x2", px);
+    haloCircle.setAttribute("cx", px);
+    haloCircle.setAttribute("cy", py);
+    activeDot.setAttribute("cx", px);
+    activeDot.setAttribute("cy", py);
+
+    // Update floating tooltip
+    tipText1.textContent = `Step ${pt.s}: Loss ${pt.loss.toFixed(2)}`;
+    tipText2.textContent = pt.note.slice(0, 32);
+
+    const boxW = Math.max(tipText2.getComputedTextLength ? tipText2.getComputedTextLength() + 22 : 140, 140);
+    tipBg.setAttribute("width", boxW);
+
+    let tx = px + 12;
+    if (tx + boxW > R) tx = px - boxW - 12;
+    let ty = py - 46;
+    if (ty < T) ty = py + 12;
+    tipG.setAttribute("transform", `translate(${tx}, ${ty})`);
+  }
+
+  // Initial display on the latest supplied log entry.
+  updateHUD(latest);
+
+  // Full-area interactive mouse & touch scrubbing
+  const hitRect = add("rect", {
+    x: L - 10,
+    y: T - 10,
+    width: (R - L) + 20,
+    height: (B - T) + 40,
+    fill: "transparent",
+    style: "cursor: crosshair"
+  });
+
+  function handleScrub(clientX) {
+    const rect = svg.getBoundingClientRect();
+    const svgX = ((clientX - rect.left) / rect.width) * 720;
+    const clampedX = Math.max(L, Math.min(R, svgX));
+    const ratio = (clampedX - L) / (R - L);
+    const targetStep = ratio * maxS;
+
+    let closest = train[0];
+    let minDiff = Math.abs(train[0].s - targetStep);
+    for (let i = 1; i < train.length; i++) {
+      const diff = Math.abs(train[i].s - targetStep);
+      if (diff < minDiff) {
+        minDiff = diff;
+        closest = train[i];
+      }
+    }
+    updateHUD(closest);
+  }
+
+  hitRect.addEventListener("mousemove", e => handleScrub(e.clientX));
+  hitRect.addEventListener("touchmove", e => {
+    if (e.touches.length > 0) {
+      handleScrub(e.touches[0].clientX);
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  // ---------- Data sources ----------
+  const sources = [
+    ["Simple English Wikipedia", "General language · CC BY-SA 4.0", 82.76, "--sky"],
+    ["Python documentation", "Python docs · PSF", 3.51, "--gold"],
+    ["PostgreSQL docs and tests", "SQL and databases · PostgreSQL License", 3.07, "--green"],
+    ["CPython standard library", "Real Python source · PSF v2", 2.54, "--orange"],
+    ["37 RFCs", "Networking and security · IETF Trust", 1.23, "--silver"],
+    ["OWASP Cheat Sheets", "Defensive security · CC BY-SA 4.0", 0.69, "--gold-deep"],
+    ["Original notes", "Technical notes · user own", 0.14, "--silver-faint"],
+  ];
+  const total = sources.reduce((a, s) => a + s[2], 0);
+  const bar = document.getElementById("bar"), list = document.getElementById("sources");
+  sources.forEach(([name, desc, n, color]) => {
+    const seg = document.createElement("span");
+    seg.style.width = (n / total * 100) + "%"; seg.style.background = C(color); seg.title = name + " · " + n + "M tokens";
+    bar.appendChild(seg);
+    const li = document.createElement("li");
+    const dot = document.createElement("i"); dot.style.background = C(color);
+    const txt = document.createElement("div");
+    const b = document.createElement("b"); b.textContent = name;
+    const sm = document.createElement("small"); sm.textContent = desc;
+    txt.append(b, sm);
+    const num = document.createElement("span"); num.className = "n"; num.textContent = n.toFixed(2) + "M";
+    li.append(dot, txt, num);
+    list.appendChild(li);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZYRNEXA — research build</title>
+<meta name="description" content="ZYRNEXA is a language model grown from random weights, with its own tokenizer, data pipeline, transformer and training loop.">
+<meta name="theme-color" content="#081117">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23081117'/%3E%3Crect x='12' y='14' width='40' height='36' rx='5' fill='none' stroke='%23f0b440' stroke-width='4'/%3E%3Ctext x='32' y='42' font-family='Arial' font-weight='700' font-size='24' fill='%23e8eff2' text-anchor='middle'%3EZ%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#081117;--surface:#0d1a22;--surface2:#10232d;--line:#1b3340;--line2:#294754;--fg:#e8eff2;--muted:#8da6b2;--dim:#5e7680;--amber:#f0b440;--cyan:#63c3d6;--amber-soft:rgba(240,180,64,.10);--cyan-soft:rgba(99,195,214,.08);--green:#78c58a;--display:"Space Grotesk","Segoe UI",sans-serif;--body:"Inter","Segoe UI",sans-serif;--mono:"JetBrains Mono",Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:72px}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:radial-gradient(circle at 70% -15%,rgba(99,195,214,.10),transparent 34rem),radial-gradient(circle at 0 35%,rgba(240,180,64,.035),transparent 28rem),var(--bg);color:var(--fg);font:400 15px/1.55 var(--body)}body::selection{background:rgba(240,180,64,.28)}
+a{color:var(--cyan)}button,textarea{font:inherit}button{cursor:pointer}a:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+.wrap{width:min(1180px,100%);margin:auto;padding-inline:clamp(18px,4vw,42px)}
+h1,h2,h3{font-family:var(--display);margin:0;letter-spacing:-.035em;text-wrap:balance}h1{font-size:clamp(46px,7vw,86px);line-height:.93}h2{font-size:clamp(30px,4.5vw,52px);line-height:1}h3{font-size:18px;line-height:1.2}.muted{color:var(--muted)}.code,.mono{font-family:var(--mono)}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--amber);font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase}.eyebrow:before{content:"";width:16px;height:1px;background:currentColor}.kicker{font:400 10px var(--mono);color:var(--dim);letter-spacing:.04em}
+.progress{position:fixed;left:0;top:0;height:2px;width:0;background:var(--amber);z-index:100;box-shadow:0 0 18px rgba(240,180,64,.35)}
+/* NAV */
+nav{position:sticky;top:0;z-index:30;background:rgba(8,17,23,.82);backdrop-filter:blur(18px);border-bottom:1px solid rgba(41,71,84,.7)}nav .wrap{min-height:62px;display:flex;align-items:center;gap:22px}.mark{display:flex;gap:3px;text-decoration:none;color:var(--fg);margin-right:auto}.mark span{font:700 13px/1 var(--display);padding:5px 6px;border:1px solid var(--cyan);border-radius:4px;background:var(--cyan-soft)}.mark span.m{border-color:var(--amber);background:var(--amber-soft)}nav ul{display:flex;gap:20px;list-style:none;margin:0;padding:0;font:500 11px var(--body)}nav ul a{color:var(--muted);text-decoration:none}nav ul a:hover{color:var(--fg)}.nav-state{font:400 9px var(--mono);color:var(--dim);white-space:nowrap}.nav-state i{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--cyan);margin-right:6px}.nav-menu-btn{display:none;background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:600 10px var(--mono)}.mobile-nav{display:none}.mobile-nav.open{display:grid}.mobile-nav a{padding:12px 20px;color:var(--muted);text-decoration:none;border-top:1px solid var(--line);font:500 11px var(--mono)}
+/* HERO / OVERVIEW */
+.hero{min-height:calc(100vh - 62px);display:grid;align-items:center;padding-block:54px 46px}.hero-grid{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(360px,.96fr);gap:54px;align-items:center}.hero-copy{max-width:780px}.status{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(240,180,64,.4);background:var(--amber-soft);border-radius:999px;padding:6px 10px;color:var(--amber);font:500 10px var(--mono);margin-bottom:19px}.status i{width:6px;height:6px;border-radius:50%;background:currentColor}@media(prefers-reduced-motion:no-preference){.status i{animation:pulse 1.7s ease-in-out infinite}}@keyframes pulse{50%{opacity:.3}}.hero h1 em{font-style:normal;color:var(--amber)}.lede{max-width:650px;color:var(--muted);font-size:17px;line-height:1.65;margin:22px 0 20px}.hero-meta{display:flex;flex-wrap:wrap;gap:7px}.meta{padding:5px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font:400 9px var(--mono)}
+.hero-side{border:1px solid var(--line2);border-radius:14px;background:linear-gradient(145deg,rgba(16,35,45,.95),rgba(8,17,23,.96));box-shadow:0 30px 90px rgba(0,0,0,.25);overflow:hidden}.side-head{display:flex;align-items:center;justify-content:space-between;padding:12px 15px;border-bottom:1px solid var(--line);font:400 9px var(--mono);color:var(--dim)}.dots{display:flex;gap:5px}.dots i{width:5px;height:5px;border-radius:50%;background:var(--line2)}.hero-stats{display:grid;grid-template-columns:1fr 1fr 1fr;border-bottom:1px solid var(--line)}.hero-stat{padding:17px 14px;border-right:1px solid var(--line)}.hero-stat:last-child{border-right:0}.hero-stat b{display:block;font:700 25px/1 var(--display)}.hero-stat span{display:block;margin-top:5px;color:var(--dim);font:400 8px var(--mono);text-transform:uppercase;letter-spacing:.08em}.signal{padding:17px 15px}.signal-top{display:flex;justify-content:space-between;gap:12px;align-items:end}.signal label{display:block;color:var(--dim);font:400 9px var(--mono)}.signal strong{font:700 32px/1 var(--display)}.signal small{color:var(--muted);font:400 9px var(--mono)}.mini-bars{height:44px;display:flex;align-items:end;gap:4px;margin-top:13px}.mini-bars i{flex:1;max-width:10px;background:var(--cyan);opacity:.52;border-radius:2px 2px 0 0}.mini-bars i:nth-child(1){height:18%}.mini-bars i:nth-child(2){height:27%}.mini-bars i:nth-child(3){height:34%}.mini-bars i:nth-child(4){height:30%}.mini-bars i:nth-child(5){height:45%}.mini-bars i:nth-child(6){height:40%}.mini-bars i:nth-child(7){height:58%}.mini-bars i:nth-child(8){height:51%}.mini-bars i:nth-child(9){height:73%}.mini-bars i:nth-child(10){height:64%}.mini-bars i:nth-child(11){height:82%}.mini-bars i:nth-child(12){height:70%}.side-rows{border-top:1px solid var(--line)}.side-row{display:flex;justify-content:space-between;padding:9px 15px;border-bottom:1px solid var(--line);font:400 9px var(--mono)}.side-row span:first-child{color:var(--dim)}.side-row span:last-child{color:var(--fg)}.side-row .amber{color:var(--amber)!important}.hero-note{padding:11px 15px;color:var(--dim);font:400 8px/1.5 var(--mono)}
+/* TOKEN WORKSPACE */
+.workspace{margin-top:-4px;padding-bottom:34px}.play{border:1px solid var(--line2);border-radius:14px;background:var(--surface);overflow:hidden;box-shadow:0 20px 70px rgba(0,0,0,.18)}.play-bar{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);font:400 9px var(--mono);color:var(--muted)}.live{color:var(--cyan)}.live i{display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:6px}.play label{display:block;padding:13px 14px 0;color:var(--dim);font:500 10px var(--body)}.play textarea{width:100%;min-height:66px;resize:vertical;border:0;outline:0;background:transparent;color:var(--fg);padding:5px 14px 10px;font:400 14px/1.5 var(--mono)}.play textarea::placeholder{color:var(--dim)}.chips{display:flex;gap:6px;flex-wrap:wrap;padding:5px 14px 12px}.chips button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:999px;padding:4px 8px;font:400 9px var(--mono)}.chips button:hover{border-color:var(--line2);color:var(--fg)}.toks{display:flex;flex-wrap:wrap;gap:6px;min-height:82px;padding:14px;border-top:1px solid var(--line);background:rgba(0,0,0,.08)}.t span{font:400 13px/1.15 var(--mono);padding:5px 7px;border:1px solid var(--cyan);border-radius:4px;background:var(--cyan-soft);white-space:pre}.t small{font:400 7px var(--mono);color:var(--dim);margin-top:2px}.t[data-selected="true"] span{border-color:var(--amber);box-shadow:0 0 0 2px var(--amber-soft)}.play-foot{display:flex;justify-content:space-between;gap:12px;padding:8px 14px;border-top:1px solid var(--line);font:400 8px var(--mono);color:var(--dim)}.token-inspector{margin-top:10px;border-top:1px solid var(--line);background:var(--bg)}.token-inspector-head{display:flex;justify-content:space-between;align-items:center;padding:8px 11px;font:400 8px var(--mono);color:var(--dim)}.copy-btn{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:5px;padding:5px 8px;font:400 9px var(--mono)}.copy-btn:hover{color:var(--fg);border-color:var(--line2)}.token-inspector-body{display:grid;grid-template-columns:1.1fr .9fr}.token-inspector-main{padding:15px}.selected-token{font:700 27px/1 var(--mono);color:var(--amber);min-height:32px}.selected-token small{display:block;color:var(--dim);font:400 8px var(--mono);margin-top:7px}.token-inspector-side{border-left:1px solid var(--line);padding:9px 12px}.kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font:400 8px var(--mono)}.kv:last-child{border-bottom:0}.kv span:first-child{color:var(--dim)}
+/* GLOBAL SECTION */
+section{padding-block:58px;border-top:1px solid var(--line)}.section-top{display:flex;align-items:end;justify-content:space-between;gap:30px;margin-bottom:24px}.section-top .copy{max-width:540px}.section-top p{margin:0;color:var(--muted);font-size:13px}.section-top h2{margin-top:8px}.section-no{color:var(--dim);font:400 10px var(--mono);white-space:nowrap}.panel{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}.panel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line)}.panel-card{background:var(--surface);padding:20px}.panel-card .label{font:600 8px var(--mono);color:var(--dim);letter-spacing:.12em;text-transform:uppercase}.panel-card h3{margin-top:8px}.panel-card p{color:var(--muted);font-size:11px;margin:7px 0 0}.big-number{font:700 28px/1 var(--display);color:var(--fg);margin-top:8px}
+/* MODEL */
+.model-layout{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}.pipeline{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}.pipeline-step{padding:15px;border-right:1px solid var(--line);min-height:108px}.pipeline-step:last-child{border-right:0}.pipeline-step .num{font:400 8px var(--mono);color:var(--amber)}.pipeline-step b{display:block;margin-top:10px;font:600 13px var(--display)}.pipeline-step span:last-child{display:block;margin-top:5px;color:var(--muted);font-size:9px;line-height:1.45}.arch-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:18px}.arch-card .layer{padding:11px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.01)}.arch-card .layer b{font:600 11px var(--display)}.arch-card .layer span{display:block;color:var(--muted);font:400 8px/1.5 var(--mono);margin-top:3px}.arch-card .arrow{text-align:center;color:var(--amber);font:400 12px var(--mono);padding:4px}.arch-card .block{background:var(--cyan-soft);border-color:rgba(99,195,214,.25)}.row{display:flex;justify-content:space-between;gap:10px}.x{color:var(--amber)!important}.sub{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px}.sub div{padding:8px;border:1px dashed var(--line2);font-size:8px;color:var(--muted)}.sub b{display:block!important;color:var(--fg);font-size:9px!important;margin-bottom:3px}.spec-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}.spec-card table,.compare table{width:100%;border-collapse:collapse;font:400 9px var(--mono)}th{color:var(--dim);font-weight:400;text-transform:uppercase;letter-spacing:.06em}th,td{padding:10px 11px;border-bottom:1px solid var(--line);text-align:left}tr:last-child td{border-bottom:0}.r{text-align:right}.spec-card td{color:var(--muted)}.spec-card td:first-child{color:var(--fg)}.notes{padding:13px}.notes p{color:var(--muted);font-size:9px;margin:0 0 10px}.notes p:last-child{margin-bottom:0}.notes b{color:var(--fg)}.model-card{margin-top:14px;border:1px solid rgba(240,180,64,.35);border-radius:12px;background:linear-gradient(110deg,var(--amber-soft),rgba(99,195,214,.03));padding:17px}.model-card-head{display:flex;justify-content:space-between;gap:15px;align-items:start}.model-card-head p{color:var(--muted);font-size:10px;margin:4px 0 0}.model-badge{font:600 8px var(--mono);color:var(--amber);border:1px solid rgba(240,180,64,.35);border-radius:999px;padding:5px 7px;white-space:nowrap}.model-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;margin-top:14px;background:rgba(240,180,64,.18)}.model-cell{background:rgba(8,17,23,.45);padding:11px}.model-cell b{font:700 22px/1 var(--display)}.model-cell span{display:block;margin-top:4px;color:var(--dim);font:400 7px var(--mono)}.details{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}.detail{border:1px solid var(--line);border-radius:9px;background:var(--surface)}.detail summary{list-style:none;cursor:pointer;padding:12px;font:600 11px var(--display);display:flex;justify-content:space-between}.detail summary::-webkit-details-marker{display:none}.detail summary:after{content:"+";color:var(--dim);font:400 14px var(--mono)}.detail[open] summary:after{content:"−";color:var(--amber)}.detail-body{padding:0 12px 13px;color:var(--muted);font-size:10px}
+/* TRAINING */
+.training-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,.5fr);gap:14px}.chart-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px}.chart{min-height:0}.chart svg{width:100%;height:auto;display:block}.chart svg text{font:400 9px var(--mono);fill:var(--dim)}.legend{display:flex;gap:18px;margin-top:8px;font:400 8px var(--mono);color:var(--muted)}.legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}.chart-caption{display:flex;justify-content:space-between;gap:10px;margin-top:9px;color:var(--dim);font:400 8px var(--mono)}.inspector{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.inspector-top{display:flex;justify-content:space-between;gap:12px}.inspector-title{font:600 8px var(--mono)}.inspector-meta{color:var(--dim);font:400 8px var(--mono);margin-top:3px}.inspector-value{font:700 22px var(--display);color:var(--amber)}.point-buttons{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px}.point-buttons button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:4px;padding:4px 6px;font:400 8px var(--mono)}.point-buttons button.active{border-color:var(--amber);color:var(--fg);background:var(--amber-soft)}.train-side{display:grid;gap:8px}.stats-mini{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}.stat{background:var(--surface);padding:14px}.stat b{display:block;font:700 22px/1 var(--display)}.stat span{display:block;margin-top:5px;color:var(--dim);font:400 7px var(--mono);text-transform:uppercase}.process{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px}.process h3{font-size:14px}.process-note{color:var(--dim);font:400 8px var(--mono);margin-top:4px}.process-node{display:grid;grid-template-columns:24px 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);opacity:.45}.process-node:last-child{border-bottom:0}.process-node.active{opacity:1}.process-node .num{width:20px;height:20px;border:1px solid var(--line2);border-radius:50%;display:grid;place-items:center;color:var(--muted);font:400 8px var(--mono)}.process-node.active .num{border-color:var(--amber);color:var(--amber);background:var(--amber-soft)}.process-node b{font:600 9px var(--display)}.process-node span{display:block;color:var(--dim);font:400 8px var(--mono)}.process-controls{display:flex;gap:6px;margin-top:10px}.process-controls button{flex:1;border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:5px;padding:6px;font:400 8px var(--mono)}.process-controls button:first-child{color:var(--fg);border-color:var(--line2)}.heatmap{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:15px}.heatmap-head{display:flex;justify-content:space-between;gap:18px;align-items:end;margin-bottom:12px}.heatmap-head p{max-width:430px;color:var(--dim);font-size:8px}.heat-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}.heat-cell{height:19px;border-radius:2px;background:rgba(99,195,214,var(--a));border:1px solid rgba(99,195,214,.04)}.heat-cell.hot{background:rgba(240,180,64,var(--a))}.heat-legend{display:flex;justify-content:space-between;color:var(--dim);font:400 8px var(--mono);margin-top:8px}
+/* DATA */
+.data-grid{display:grid;grid-template-columns:1fr .7fr;gap:14px}.data-main,.data-aside,.explorer{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}.bar{display:flex;height:9px;background:var(--line)}.bar span{height:100%}.sources{list-style:none;margin:0;padding:0}.sources li{display:grid;grid-template-columns:8px 1fr auto;gap:10px;align-items:center;padding:9px 13px;border-bottom:1px solid var(--line)}.sources li:last-child{border-bottom:0}.sources li i{width:6px;height:6px;border-radius:50%}.sources b{display:block;font:600 9px var(--display)}.sources small{display:block;color:var(--dim);font:400 7px var(--mono);margin-top:2px}.sources .n{color:var(--muted);font:400 8px var(--mono)}.data-aside{padding:17px}.data-aside h3{font-size:16px}.data-aside>p{color:var(--muted);font-size:10px;margin:6px 0 13px}.data-list{list-style:none;padding:0;margin:0}.data-list li{display:grid;grid-template-columns:22px 1fr;gap:9px;padding:10px 0;border-top:1px solid var(--line)}.mark2{font:400 8px var(--mono);color:var(--amber)}.data-list b{display:block;font:600 9px var(--display)}.data-list span:last-child{display:block;color:var(--dim);font-size:8px;margin-top:2px}.callout{margin-top:12px;border-left:2px solid var(--amber);background:var(--amber-soft);padding:9px 10px;color:var(--muted);font-size:8px}.explorer{margin-top:14px;display:grid;grid-template-columns:240px 1fr}.explorer-tabs{padding:8px;border-right:1px solid var(--line)}.source-tab{width:100%;text-align:left;border:1px solid transparent;background:transparent;color:var(--muted);border-radius:6px;padding:9px 10px}.source-tab:hover,.source-tab.active{color:var(--fg);background:var(--cyan-soft);border-color:rgba(99,195,214,.2)}.source-tab b{display:block;font:600 9px var(--display)}.source-tab span{display:block;font:400 7px var(--mono);margin-top:2px}.explorer-detail{padding:17px}.explorer-detail h3{font-size:19px}.explorer-detail p{color:var(--muted);font-size:10px;margin:5px 0}.explorer-meta{display:flex;flex-wrap:wrap;gap:5px;margin-top:11px}.explorer-meta span{border:1px solid var(--line);border-radius:999px;padding:4px 7px;color:var(--muted);font:400 7px var(--mono)}.explorer-bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:17px}.explorer-bar i{display:block;height:100%;background:var(--cyan);width:0}.explorer-note{margin-top:10px;padding:8px 9px;border-left:2px solid var(--amber);background:var(--amber-soft);color:var(--muted);font-size:8px}
+/* JOURNEY */
+.journey{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}.timeline{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}.timeline li{display:grid;grid-template-columns:7px 78px 1fr;gap:13px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:start}.timeline li:last-child{border-bottom:0}.barline{width:3px;min-height:42px;background:var(--line2);border-radius:4px}.timeline li.done .barline{background:var(--cyan)}.timeline li.now .barline{background:var(--amber)}.timeline .v{font:600 9px var(--mono);color:var(--fg)}.timeline .v small{display:block;color:var(--dim);font-weight:400;margin-top:2px}.timeline h3{font-size:11px}.timeline p{color:var(--muted);font-size:8px;margin:4px 0 0}.roadmap{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}.road{background:var(--surface);padding:16px;min-height:150px}.road .state{font:600 8px var(--mono);color:var(--amber);text-transform:uppercase}.road h3{font-size:14px;margin-top:7px}.road p{color:var(--muted);font-size:9px;margin:5px 0}.arrow2{margin-top:13px;color:var(--dim);font:400 8px var(--mono)}
+/* REFERENCE / FOOT */
+.bottom-grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:14px}.reference-card{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:17px}.glossary{display:flex;flex-wrap:wrap;gap:6px}.term{border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);padding:6px 8px;font:400 8px var(--mono)}.term.active,.term:hover{border-color:var(--amber);background:var(--amber-soft);color:var(--fg)}.term-explain{min-height:40px;color:var(--muted);font-size:9px;margin-top:11px}.faq{display:grid;gap:6px}.faq details{border:1px solid var(--line);border-radius:8px;background:var(--surface)}.faq summary{cursor:pointer;padding:11px;font:600 10px var(--display)}.faq p{padding:0 11px 11px;margin:0;color:var(--muted);font-size:9px}.scope{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:14px}.scope>div{background:var(--surface);padding:16px}.scope h3{font-size:13px}.scope ul{padding-left:16px;margin:7px 0 0;color:var(--muted);font-size:9px}.scope li{margin:4px 0}.final-note{display:flex;justify-content:space-between;gap:20px;align-items:center;margin-top:14px;border:1px solid rgba(240,180,64,.35);border-radius:12px;padding:19px;background:linear-gradient(105deg,var(--amber-soft),rgba(99,195,214,.03))}.final-note h2{font-size:28px}.final-note p{color:var(--muted);font-size:10px;margin-top:5px}.tag{border:1px solid rgba(240,180,64,.35);border-radius:999px;padding:6px 9px;color:var(--amber);font:400 8px var(--mono);white-space:nowrap}.stackline{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px}.stack-flow{display:flex;align-items:stretch;gap:6px;margin-top:12px;overflow:auto}.stack-item{min-width:125px;flex:1;border:1px solid var(--line);border-radius:7px;padding:10px}.stack-item b{font:600 10px var(--display)}.stack-item span{display:block;color:var(--dim);font:400 7px var(--mono);margin-top:3px}.stack-arrow{display:grid;place-items:center;color:var(--amber);font:400 10px var(--mono)}.command-box{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#060e13;overflow:hidden}.command-top{display:flex;justify-content:space-between;padding:8px 11px;border-bottom:1px solid var(--line);color:var(--dim);font:400 8px var(--mono)}.terminal-lines{padding:11px;font:400 9px/1.9 var(--mono);color:var(--muted)}.terminal-lines .prompt{color:var(--amber)}.terminal-lines .ok{color:var(--green)}.terminal-lines .dim{color:var(--dim)}
+footer{padding:24px 0 32px;border-top:1px solid var(--line);color:var(--dim);font:400 8px var(--mono)}footer .wrap{display:flex;justify-content:space-between;gap:20px}footer span{display:block;margin:2px 0}.footer-right{text-align:right}
+.backtop{position:fixed;right:16px;bottom:16px;width:36px;height:36px;border:1px solid var(--line2);border-radius:50%;background:rgba(8,17,23,.92);color:var(--muted);display:grid;place-items:center;opacity:0;transform:translateY(8px);pointer-events:none;z-index:40}.backtop.show{opacity:1;transform:none;pointer-events:auto}.command-palette{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:90;display:none;padding:12vh 18px}.command-palette.open{display:block}.palette{width:min(560px,100%);margin:auto;background:var(--surface);border:1px solid var(--line2);border-radius:12px;overflow:hidden}.palette input{width:100%;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--fg);padding:14px;font:400 11px var(--mono);outline:0}.palette-list{padding:7px}.palette-item{display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--muted);padding:10px;border-radius:6px;font:400 9px var(--mono)}.palette-item:hover{background:var(--cyan-soft);color:var(--fg)}
+@media(max-width:900px){.hero-grid,.model-layout,.training-grid,.data-grid,.journey,.bottom-grid{grid-template-columns:1fr}.hero{min-height:auto;padding-top:42px}.pipeline{grid-template-columns:repeat(5,minmax(115px,1fr));overflow:auto}.pipeline-step{min-width:115px}.model-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){nav ul,.nav-state{display:none}.nav-menu-btn{display:block}.hero h1{font-size:clamp(44px,14vw,66px)}.lede{font-size:15px}.hero-stats{grid-template-columns:1fr 1fr}.hero-stat:last-child{grid-column:span 2;border-top:1px solid var(--line);border-right:0}.section-top{display:block}.section-no{display:block;margin-bottom:7px}.panel-grid,.scope{grid-template-columns:1fr}.details{grid-template-columns:1fr}.sub{grid-template-columns:1fr}.token-inspector-body{grid-template-columns:1fr}.token-inspector-side{border-left:0;border-top:1px solid var(--line)}.explorer{grid-template-columns:1fr}.explorer-tabs{display:flex;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}.source-tab{min-width:180px}.timeline li{grid-template-columns:6px 62px 1fr}.roadmap{grid-template-columns:1fr}.final-note{display:block}.tag{display:inline-block;margin-top:12px}.stack-flow{padding-bottom:3px}footer .wrap{display:block}.footer-right{text-align:left;margin-top:8px}.chart-caption{display:block}.chart-caption span{display:block;margin:3px 0}}
+@media(max-width:480px){.wrap{padding-inline:15px}.hero-side{border-radius:10px}.hero{padding-block:34px 34px}.workspace{padding-bottom:20px}section{padding-block:43px}.hero-meta .meta{font-size:8px}.play textarea{font-size:12px}.model-card-head{display:block}.model-badge{display:inline-block;margin-top:10px}.heatmap-head{display:block}.heatmap-head p{margin-top:7px}.hero-stat b{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<nav>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="ZYRNEXA home"><span>Z</span><span>Y</span><span>R</span><span>N</span><span class="m">EX</span><span>A</span></a>
+    <ul><li><a href="#model">Model</a></li><li><a href="#training">Training</a></li><li><a href="#data">Data</a></li><li><a href="#learn">Process</a></li><li><a href="#versions">Roadmap</a></li></ul>
+    <span class="nav-state"><i></i>research build · v4</span><button class="nav-menu-btn" id="navMenu" type="button" aria-expanded="false">MENU</button>
+  </div>
+  <div class="mobile-nav" id="mobileNav"><a href="#model">Model</a><a href="#training">Training</a><a href="#data">Data</a><a href="#learn">Process</a><a href="#versions">Roadmap</a><a href="#reference">Reference</a></div>
+</nav>
+<main id="top">
+<section class="hero">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="status"><i></i>V4 training · November 2026</span>
+        <h1>Built from <em>random weights.</em></h1>
+        <p class="lede">ZYRNEXA is a small language model built end-to-end: its own tokenizer, corpus, transformer, training loop and experiments. No pretrained model underneath.</p>
+        <div class="hero-meta"><span class="meta">93.9M training tokens</span><span class="meta">8,000 vocabulary</span><span class="meta">29.34M-param V4-XL</span></div>
+      </div>
+      <aside class="hero-side">
+        <div class="side-head"><span>ZYRNEXA / LIVE RESEARCH STATUS</span><span>01</span></div>
+        <div class="hero-stats"><div class="hero-stat"><b>29.34M</b><span>V4-XL params</span></div><div class="hero-stat"><b>8,000</b><span>vocabulary</span></div><div class="hero-stat"><b>93.9M</b><span>corpus tokens</span></div></div>
+        <div class="signal"><div class="signal-top"><div><label>V4-M TRAINING LOSS</label><strong>4.56</strong></div><div><small>step ~1,500 / 30,030</small></div></div><div class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="side-rows"><div class="side-row"><span>validation loss</span><span class="amber">5.15</span></div><div class="side-row"><span>hardware</span><span>CPU + Kaggle GPU</span></div><div class="side-row"><span>chat tuning</span><span>17,953 prepared</span></div></div>
+        <div class="hero-note">Snapshot values are project run data, not benchmark claims.</div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="workspace" aria-label="Tokenizer workspace">
+<div class="wrap">
+<div class="play">
+<div class="play-bar"><span><span class="live"><i></i>live tokenizer</span> · byte-level BPE · <b>8,000</b> tokens</span><span id="count">0 characters · 0 tokens</span></div>
+<label for="input">Type anything</label>
+<textarea id="input" spellcheck="false">ZYRNEXA learns to read Python, SQL and plain English.</textarea>
+<div class="chips"><button type="button" data-ex="def read_file(path):&#10;    with open(path) as f:&#10;        return f.read()">Python</button><button type="button" data-ex="SELECT name, email FROM users WHERE active = true;">SQL</button><button type="button" data-ex="GET /index.html HTTP/1.1&#10;Host: example.com">HTTP</button><button type="button" data-ex="Maayong buntag! Kumusta ka?">Bisaya</button><button type="button" data-ex="Ship it 🚀 and test it ✅">Emoji</button></div>
+<div class="toks" id="toks" aria-live="polite"></div><div class="play-foot"><span id="foot">Loading the tokenizer…</span><span>IDs shown under every token</span></div>
+<div class="token-inspector"><div class="token-inspector-head"><span>SELECTED TOKEN INSPECTOR</span><button class="copy-btn" id="copyToken" type="button">copy token</button></div><div class="token-inspector-body"><div class="token-inspector-main"><div class="selected-token" id="selectedToken">—<small>Click any token box above</small></div></div><div class="token-inspector-side"><div class="kv"><span>token ID</span><span id="selectedId">—</span></div><div class="kv"><span>characters</span><span id="selectedChars">—</span></div><div class="kv"><span>UTF-8 bytes</span><span id="selectedBytes">—</span></div><div class="kv"><span>position</span><span id="selectedPos">—</span></div></div></div></div>
+</div>
+</div>
+</section>
+
+<section id="model"><div class="wrap">
+<div class="section-top"><div><span class="eyebrow">01 · Model</span><h2>Small transformer. Full pipeline.</h2></div><div class="copy"><p>The architecture is sized around available hardware rather than inherited from a pretrained checkpoint.</p></div></div>
+<div class="pipeline"><div class="pipeline-step"><span class="num">01</span><b>Text</b><span>Raw characters enter the tokenizer.</span></div><div class="pipeline-step"><span class="num">02</span><b>Token IDs</b><span>Byte-level BPE maps text to IDs.</span></div><div class="pipeline-step"><span class="num">03</span><b>Embeddings</b><span>IDs become vectors with position information.</span></div><div class="pipeline-step"><span class="num">04</span><b>Transformer</b><span>Attention and MLP predict the next token.</span></div><div class="pipeline-step"><span class="num">05</span><b>Output</b><span>8,000 logits become the next-token distribution.</span></div></div>
+<div class="model-layout" style="margin-top:14px"><div class="arch-card"><div class="layer"><b>Embeddings</b><span>8,000 token vectors + position information</span></div><div class="arrow">↓</div><div class="layer block"><div class="row"><b>Transformer block</b><span class="x">× 8</span></div><div class="sub"><div><b>Attention</b>8 heads, causal, document-aware masking</div><div><b>Feed-forward</b>512 → 2,048 → 512 with GELU</div></div></div><div class="arrow">↓</div><div class="layer"><b>Output</b><span>shares weights with embeddings</span></div><div class="arrow">↓</div><div class="layer"><b>Next token</b><span>probability for each of 8,000 tokens</span></div></div>
+<div class="spec-card"><table><thead><tr><th>Version</th><th class="r">Params</th><th class="r">Layers</th><th class="r">Context</th></tr></thead><tbody><tr><td>V3</td><td class="r">1.85M</td><td class="r">4</td><td class="r">256</td></tr><tr><td>V4-M</td><td class="r">6.84M</td><td class="r">6</td><td class="r">256</td></tr><tr><td>V4-XL</td><td class="r">29.34M</td><td class="r">8</td><td class="r">512</td></tr></tbody></table><div class="notes"><p><b>Starting weights.</b> Early V4 initialization experiments exposed a loss of 85; starting weights near zero fixed it and improved training speed.</p><p><b>Document boundaries.</b> Packed documents use a mask so attention cannot cross into unrelated text.</p><p><b>Hardware-aware sizing.</b> Candidate sizes were timed on the laptop before choosing the GPU path for XL.</p></div></div></div>
+<div class="model-card"><div class="model-card-head"><div><span class="eyebrow">Current GPU run</span><h3 style="margin-top:6px">V4-XL model card</h3><p>8 layers · 8 heads · 512 context</p></div><span class="model-badge">29.34M PARAMETERS</span></div><div class="model-grid"><div class="model-cell"><b>29.34M</b><span>PARAMETERS</span></div><div class="model-cell"><b>8</b><span>LAYERS</span></div><div class="model-cell"><b>8</b><span>HEADS</span></div><div class="model-cell"><b>512</b><span>CONTEXT</span></div></div></div>
+<div class="details"><details class="detail"><summary>Why decoder-only?</summary><div class="detail-body">ZYRNEXA is trained as a next-token predictor, so a causal decoder-only transformer directly matches the objective.</div></details><details class="detail"><summary>Why 8,000 vocabulary tokens?</summary><div class="detail-body">The project uses its own byte-level BPE vocabulary, beginning from bytes and learning frequent merges.</div></details><details class="detail"><summary>What does tied embeddings mean?</summary><div class="detail-body">The token embedding weights are reused at the output projection, connecting token representation and next-token scoring.</div></details><details class="detail"><summary>Why document-aware masking?</summary><div class="detail-body">When multiple documents share a window, attention must not leak information across their boundaries.</div></details></div>
+</div></section>
+
+<section id="training"><div class="wrap">
+<div class="section-top"><div><span class="eyebrow">02 · Training</span><h2>Watch the learning curve.</h2></div><div class="copy"><p>These are recorded V4-M laptop-run values. Loss fell from about 9.0 at initialization to 4.56 around step 1,500.</p></div></div>
+<div class="training-grid"><div class="chart-card"><div class="chart"><svg id="chart" viewBox="0 0 720 280" role="img" aria-label="Training loss falling from 9.0 at the start to 4.56 by step 1,500"></svg></div><div class="legend"><span><i style="background:var(--amber)"></i>training loss</span><span><i style="background:var(--cyan)"></i>unseen-text validation</span></div><div class="chart-caption"><span>V4-M · laptop CPU run</span><span>validation: 500 · 1,000 · 1,500</span></div><div class="inspector"><div class="inspector-top"><div><div class="inspector-title" id="inspect-title">TRAINING LOSS · STEP 0</div><div class="inspector-meta" id="inspect-meta">Select a recorded point.</div></div><div class="inspector-value" id="inspect-value">9.00</div></div><div class="point-buttons" id="point-buttons"></div></div></div></div>
+<div class="train-side"><div class="stats-mini"><div class="stat"><b>93.9M</b><span>training tokens</span></div><div class="stat"><b>30,030</b><span>planned steps</span></div><div class="stat"><b>2,170</b><span>tokens / sec CPU</span></div><div class="stat"><b>17,953</b><span>chat conversations</span></div></div><div class="process"><span class="eyebrow">Training step</span><h3 style="margin-top:5px">From token to weight update</h3><div class="process-note" id="process-status">input ready</div><div class="process-node"><span class="num">1</span><div><b>Tokens enter</b><span>input window</span></div></div><div class="process-node"><span class="num">2</span><div><b>Context mixes</b><span>causal attention</span></div></div><div class="process-node"><span class="num">3</span><div><b>Logits produced</b><span>next-token scores</span></div></div><div class="process-node"><span class="num">4</span><div><b>Loss calculated</b><span>prediction vs target</span></div></div><div class="process-node"><span class="num">5</span><div><b>Weights update</b><span>gradients move parameters</span></div></div><div class="process-controls"><button id="stepRun" type="button">next step</button><button id="stepReset" type="button">reset</button></div></div></div></div>
+<div class="heatmap"><div class="heatmap-head"><div><span class="eyebrow">Attention constraint</span><h3 style="margin-top:6px">Future tokens stay hidden.</h3></div><p>Illustrative visualization of causal masking, not recorded attention weights from the model.</p></div><div class="heat-grid" id="heatGrid"></div><div class="heat-legend"><span>earlier context</span><span>current position</span></div></div>
+</div></section>
+
+<section id="data"><div class="wrap">
+<div class="section-top"><div><span class="eyebrow">03 · Data</span><h2>Human-written corpus, openly licensed.</h2></div><div class="copy"><p>Seven listed sources make up the 93.9M-token corpus. The site keeps the source identities and licenses visible.</p></div></div>
+<div class="data-grid"><div class="data-main"><div class="bar" id="bar"></div><ul class="sources" id="sources"></ul></div><aside class="data-aside"><span class="eyebrow">Corpus rule</span><h3 style="margin-top:7px">No AI-generated training data.</h3><p>ZYRNEXA's listed corpus is based on human-written material rather than synthetic conversations generated by another model.</p><ul class="data-list"><li><span class="mark2">01</span><div><b>93.9M tokens</b><span>Combined training corpus represented by the project.</span></div></li><li><span class="mark2">02</span><div><b>Open licenses</b><span>Each external source is identified with its applicable license.</span></div></li><li><span class="mark2">03</span><div><b>Documented sources</b><span>Wikipedia, Python, PostgreSQL, CPython, RFCs and OWASP.</span></div></li></ul><div class="callout"><b>Licensing note:</b> individual source licenses remain distinct; this page does not claim one license covers the whole corpus.</div></aside></div>
+<div class="explorer"><div class="explorer-tabs" id="sourceTabs"></div><div class="explorer-detail"><span class="eyebrow">Source inspector</span><h3 id="sourceName">Simple English Wikipedia</h3><p id="sourceDesc">General language · human-written reference material.</p><div class="explorer-meta"><span id="sourceTokens">82.76M tokens</span><span id="sourceLicense">CC BY-SA 4.0</span></div><div class="explorer-bar"><i id="sourceBar"></i></div><div class="explorer-note" id="sourceNote">Largest source in the listed corpus.</div></div></div>
+</div></section>
+
+<section id="learn"><div class="wrap"><div class="section-top"><div><span class="eyebrow">04 · Process</span><h2>One idea, five visible stages.</h2></div><div class="copy"><p>The whole project is easier to understand when the parts are connected: text becomes tokens, tokens become predictions, predictions become loss, and loss updates the model.</p></div></div><div class="panel-grid"><div class="panel-card"><div class="label">01 · tokenize</div><div class="big-number">IDs</div><p>Byte-level BPE turns text into the integer sequence the model can process.</p></div><div class="panel-card"><div class="label">02 · context</div><div class="big-number">256 / 512</div><p>V4-M sees 256 positions; V4-XL sees 512 positions at once.</p></div><div class="panel-card"><div class="label">03 · predict</div><div class="big-number">8,000</div><p>The output layer scores every vocabulary token as a possible next token.</p></div><div class="panel-card"><div class="label">04 · compare</div><div class="big-number">loss</div><p>The predicted distribution is compared with the correct next token.</p></div><div class="panel-card"><div class="label">05 · update</div><div class="big-number">gradients</div><p>Backpropagation updates the parameters so future predictions improve.</p></div><div class="panel-card"><div class="label">browser</div><div class="big-number">real tokenizer</div><p>This site exposes the actual tokenizer assets; it does not pretend to host model inference.</p></div></div></div></section>
+
+<section id="versions"><div class="wrap"><div class="section-top"><div><span class="eyebrow">05 · Roadmap</span><h2>From first sentence to chat model.</h2></div><div class="copy"><p>Each version responds to a limitation exposed by the previous experiment.</p></div></div><div class="journey"><ol class="timeline"><li class="done"><span class="barline"></span><span class="v">V1–V2<small>done</small></span><div><h3>First tokenizers and models</h3><p>Early experiments exposed memorization.</p></div></li><li class="done"><span class="barline"></span><span class="v">V3<small>done</small></span><div><h3>First complete run</h3><p>1.85M parameters on 116K tokens; repetitive output showed the need for far more data.</p></div></li><li class="done"><span class="barline"></span><span class="v">V4 data<small>done</small></span><div><h3>Corpus + tokenizer + pipeline</h3><p>About 800× more text and an 8,000-token tokenizer.</p></div></li><li class="now"><span class="barline"></span><span class="v">V4 train<small>running</small></span><div><h3>Pretraining</h3><p>V4-M on CPU and V4-XL on a Kaggle GPU.</p></div></li><li class="next"><span class="barline"></span><span class="v">V4 chat<small>next</small></span><div><h3>Instruction tuning</h3><p>17,953 human-written conversations prepared for chat behavior.</p></div></li><li class="next"><span class="barline"></span><span class="v">V5<small>planned</small></span><div><h3>125M parameters</h3><p>Larger model and corpus with fairer measurement.</p></div></li><li class="next"><span class="barline"></span><span class="v">V6<small>goal</small></span><div><h3>1 billion parameters</h3><p>Long-term target for a 24 GB GPU.</p></div></li></ol><div class="roadmap"><div class="road current"><div class="state">Now</div><h3>V4 pretraining</h3><p>V4-M CPU + V4-XL GPU.</p><div class="arrow2">→ next</div></div><div class="road next"><div class="state">Next</div><h3>Instruction tuning</h3><p>17,953 conversations.</p><div class="arrow2">→ larger</div></div><div class="road future"><div class="state">Planned</div><h3>125M</h3><p>Scale while keeping comparisons measurable.</p><div class="arrow2">→ long-term</div></div><div class="road future"><div class="state">Goal</div><h3>1B</h3><p>Long-term training target.</p><div class="arrow2">future target</div></div></div></div></div></section>
+
+<section id="stack"><div class="wrap"><div class="section-top"><div><span class="eyebrow">06 · Build</span><h2>The model and site are separate layers.</h2></div><div class="copy"><p>Python and PyTorch drive training; the static site documents the work and runs the tokenizer in-browser.</p></div></div><div class="stackline"><div class="stack-flow"><div class="stack-item"><b>Python</b><span>training + experiments</span></div><div class="stack-arrow">→</div><div class="stack-item"><b>PyTorch</b><span>model + optimization</span></div><div class="stack-arrow">→</div><div class="stack-item"><b>ZYRNEXA</b><span>tokenizer + transformer</span></div><div class="stack-arrow">→</div><div class="stack-item"><b>Static site</b><span>HTML / CSS / JS</span></div><div class="stack-arrow">→</div><div class="stack-item"><b>Cloudflare</b><span>public deployment</span></div></div></div><div class="command-box"><div class="command-top"><span>zyrnexa-lab / status</span><button class="copy-btn" id="copyStatus" type="button">copy</button></div><div class="terminal-lines"><div><span class="prompt">$</span> project --status</div><div><span class="ok">OK</span> tokenizer.js + tokenizer.json</div><div><span class="ok">OK</span> V4-M snapshot · ~1,500 / 30,030</div><div><span class="ok">OK</span> V4-XL · GPU training path</div><div><span class="dim">--</span> inference endpoint · not deployed</div><div><span class="dim">--</span> instruction tuning · next stage</div></div></div></div></section>
+
+<section id="reference"><div class="wrap"><div class="section-top"><div><span class="eyebrow">07 · Reference</span><h2>Documentation, not marketing.</h2></div><div class="copy"><p>Key terms, honest limitations and answers stay close to the project instead of being buried in a separate page.</p></div></div><div class="bottom-grid"><div class="reference-card"><span class="eyebrow">Glossary</span><div class="glossary" id="glossary" style="margin-top:12px"></div><div class="term-explain" id="termExplain">Select a term for a project-specific explanation.</div></div><div class="faq"><details><summary>Is ZYRNEXA pretrained?</summary><p>No. The model starts from random weights rather than a pretrained checkpoint.</p></details><details><summary>Can this site run the model?</summary><p>Not yet. The browser demo intentionally exposes the real tokenizer and does not pretend to provide inference.</p></details><details><summary>Why show limitations?</summary><p>Because the site documents an experiment. Small models can look plausible while remaining unreliable.</p></details><details><summary>What is next?</summary><p>Instruction tuning on 17,953 human-written conversations is the next listed stage.</p></details></div></div><div class="scope"><div><h3>Can do</h3><ul><li>Continue English, Python and SQL in the right shape.</li><li>Show the full build pipeline.</li></ul></div><div><h3>Cannot do yet</h3><ul><li>Give facts or code you can rely on.</li><li>Read long documents; context is 256–512 tokens.</li></ul></div><div><h3>How it is made</h3><ul><li>Python + PyTorch, nothing pretrained.</li><li>AI coding assistants used as pair programmers.</li></ul></div></div><div class="final-note"><div><h2>The point is the whole pipeline.</h2><p>Tokenizer → data → architecture → training → instruction tuning.</p></div><span class="tag">built from random weights</span></div></div></section>
+</main>
+<button class="backtop" id="backTop" type="button" aria-label="Back to top">↑</button>
+<div class="command-palette" id="palette" aria-hidden="true"><div class="palette"><input id="paletteInput" autocomplete="off" placeholder="Jump to a section…"><div class="palette-list"><button class="palette-item" data-jump="#model">Model</button><button class="palette-item" data-jump="#training">Training</button><button class="palette-item" data-jump="#data">Data</button><button class="palette-item" data-jump="#learn">Process</button><button class="palette-item" data-jump="#versions">Roadmap</button><button class="palette-item" data-jump="#stack">Build</button><button class="palette-item" data-jump="#reference">Reference</button></div></div></div>
+<footer><div class="wrap"><div><span>ZYRNEXA is a project by <a href="https://prince-aj-cuyos.princeajycuyos28.workers.dev/">Prince AJ Cuyos</a>.</span><span>Data: Wikipedia, Python, PostgreSQL, IETF, OWASP, under their own licenses.</span></div><div class="footer-right">single-page · vanilla HTML / CSS / JS · <a href="#reference">reference</a></div></div></footer>
+<script src="tokenizer.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  // ---- Tokenizer playground ----
+  const input = document.getElementById("input");
+  const toksEl = document.getElementById("toks");
+  const countEl = document.getElementById("count");
+  const footEl = document.getElementById("foot");
+  let tok = null;
+
+  function show(text) {
+    if (!tok) return;
+    const ids = tok.encode(text);
+    countEl.textContent =
+      text.length.toLocaleString() + " characters · " +
+      ids.length.toLocaleString() + " tokens";
+
+    const frag = document.createDocumentFragment();
+
+    ids.slice(0, 400).forEach((id, i) => {
+      const t = document.createElement("div");
+      const piece = tok.tokenText(id);
+      t.className = "t" + (piece.trim().length >= 4 ? " long" : "");
+      t.style.animationDelay = Math.min(i * 18, 600) + "ms";
+
+      const s = document.createElement("span");
+      s.textContent = piece.replace(/ /g, "·").replace(/\n/g, "↵").replace(/\t/g, "→");
+
+      const n = document.createElement("small");
+      n.textContent = id;
+
+      t.append(s, n);
+      frag.appendChild(t);
+    });
+
+    toksEl.replaceChildren(frag);
+
+    footEl.textContent =
+      ids.length > 400
+        ? "Showing the first 400 tokens."
+        : "· is a space, ↵ a new line. Amber boxes are longer pieces the tokenizer learned as one unit.";
+  }
+
+  fetch("tokenizer.json")
+    .then(r => {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    })
+    .then(d => {
+      tok = ZyrnexaTokenizer.create(d.merges);
+      show(input.value);
+    })
+    .catch(() => {
+      footEl.textContent = "The tokenizer could not load. Refresh the page to try again.";
+    });
+
+  input.addEventListener("input", () => show(input.value));
+
+  document.querySelectorAll("[data-ex]").forEach(button => {
+    button.addEventListener("click", () => {
+      input.value = button.dataset.ex;
+      show(input.value);
+      input.focus();
+    });
+  });
+
+  // ---- Loss chart (real V4-M laptop run) ----
+  const train = [
+    [0, 9.0], [100, 7.386], [200, 6.21], [300, 5.751],
+    [400, 5.573], [500, 5.314], [600, 5.211], [700, 5.087],
+    [800, 4.969], [900, 4.861], [1000, 4.774], [1100, 4.751],
+    [1200, 4.69], [1300, 4.566], [1400, 4.552], [1500, 4.561]
+  ];
+  const evals = [[500, 5.878], [1000, 5.419], [1500, 5.149]];
+
+  const svg = document.getElementById("chart");
+  const L = 44, R = 704, T = 12, B = 244, maxS = 1500;
+  const x = s => L + (s / maxS) * (R - L);
+  const y = v => B - ((v - 4) / (9.5 - 4)) * (B - T);
+  const NS = "http://www.w3.org/2000/svg";
+
+  const add = (tag, attrs, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    svg.appendChild(e);
+    return e;
+  };
+
+  for (const v of [4, 5, 6, 7, 8, 9]) {
+    add("line", {
+      x1: L, x2: R, y1: y(v), y2: y(v),
+      stroke: "#1c3442"
+    });
+    add("text", {
+      x: L - 8, y: y(v) + 4, "text-anchor": "end"
+    }, v);
+  }
+
+  for (const s of [0, 500, 1000, 1500]) {
+    add("text", {
+      x: x(s), y: B + 20, "text-anchor": "middle"
+    }, s.toLocaleString());
+  }
+
+  add("text", {
+    x: R, y: B + 34, "text-anchor": "end"
+  }, "training step");
+
+  const line = train.map((p, i) =>
+    (i ? "L" : "M") +
+    x(p[0]).toFixed(1) + " " +
+    y(p[1]).toFixed(1)
+  ).join(" ");
+
+  add("path", {
+    d: line + ` L${x(maxS)} ${B} L${L} ${B} Z`,
+    fill: "rgba(240,180,64,0.08)",
+    stroke: "none"
+  });
+
+  add("path", {
+    d: line,
+    fill: "none",
+    stroke: "#f0b440",
+    "stroke-width": 2.5,
+    "stroke-linejoin": "round"
+  });
+
+  add("path", {
+    d: evals.map((p, i) =>
+      (i ? "L" : "M") + x(p[0]) + " " + y(p[1])
+    ).join(" "),
+    fill: "none",
+    stroke: "#63c3d6",
+    "stroke-width": 1.5,
+    "stroke-dasharray": "4 4"
+  });
+
+  evals.forEach(p => add("circle", {
+    cx: x(p[0]), cy: y(p[1]), r: 4.5, fill: "#63c3d6"
+  }));
+
+  const last = train[train.length - 1];
+
+  add("circle", {
+    cx: x(last[0]), cy: y(last[1]), r: 5, fill: "#f0b440"
+  });
+
+  add("text", {
+    x: x(last[0]) - 8, y: y(last[1]) - 12,
+    "text-anchor": "end", fill: "#e8eff2"
+  }, last[1].toFixed(2));
+
+
+  // ---- Training-step walkthrough ----
+  const nodes = [...document.querySelectorAll(".process-node")];
+  const processStatus = document.getElementById("process-status");
+  const stepRun = document.getElementById("stepRun");
+  const stepReset = document.getElementById("stepReset");
+  let stepIndex = -1;
+  const stepLabels = ["tokens entering the model","attention mixes allowed context","next-token logits produced","prediction compared with target","weights updated from gradients"];
+  function setStep(n){stepIndex=n;nodes.forEach((el,i)=>el.classList.toggle("active",i===n));processStatus.textContent=n<0?"input ready":stepLabels[n];}
+  stepRun?.addEventListener("click",()=>setStep((stepIndex+1)%nodes.length));
+  stepReset?.addEventListener("click",()=>setStep(-1));
+  setStep(-1);
+
+  // ---- Interactive loss inspector ----
+  const pointButtons=document.getElementById("point-buttons");
+  const inspectTitle=document.getElementById("inspect-title");
+  const inspectMeta=document.getElementById("inspect-meta");
+  const inspectValue=document.getElementById("inspect-value");
+  const allPoints=train.map(p=>({kind:"train",step:p[0],value:p[1]})).concat(evals.map(p=>({kind:"validation",step:p[0],value:p[1]})));
+  allPoints.forEach((p,i)=>{const b=document.createElement("button");b.type="button";b.textContent=p.step.toLocaleString();b.dataset.i=i;b.addEventListener("click",()=>{document.querySelectorAll(".point-buttons button").forEach(x=>x.classList.remove("active"));b.classList.add("active");inspectTitle.textContent=(p.kind==="train"?"TRAINING":"VALIDATION")+" LOSS · STEP "+p.step.toLocaleString();inspectMeta.textContent=p.kind==="train"?"V4-M laptop CPU run · recorded training point":"V4-M laptop CPU run · unseen-text validation point";inspectValue.textContent=p.value.toFixed(3);});pointButtons.appendChild(b)});
+  pointButtons.firstElementChild?.click();
+
+  // ---- Data sources ----
+  const src = [
+    ["Simple English Wikipedia", "General language · CC BY-SA 4.0", 82.76, "#63c3d6"],
+    ["Python documentation", "Python · PSF", 3.51, "#f0b440"],
+    ["PostgreSQL docs and tests", "SQL and databases · PostgreSQL License", 3.07, "#e07a5f"],
+    ["CPython standard library", "Real Python code · PSF v2", 2.54, "#c9a7f5"],
+    ["37 RFCs", "Networking and protocols · IETF Trust", 1.23, "#81c784"],
+    ["OWASP Cheat Sheets", "Security · CC BY-SA 4.0", 0.69, "#f48fb1"],
+    ["Original notes", "Mixed technical writing · own", 0.14, "#b0bec5"]
+  ];
+
+  const total = src.reduce((a, s) => a + s[2], 0);
+  const bar = document.getElementById("bar");
+  const list = document.getElementById("sources");
+
+  src.forEach(([name, desc, n, color]) => {
+    const seg = document.createElement("span");
+    seg.style.width = (n / total * 100) + "%";
+    seg.style.background = color;
+    seg.title = name;
+    bar.appendChild(seg);
+
+    const li = document.createElement("li");
+    li.innerHTML =
+      `<i style="background:${color}"></i>` +
+      `<div><b></b><small></small></div>` +
+      `<span class="n"></span>`;
+
+    li.querySelector("b").textContent = name;
+    li.querySelector("small").textContent = desc;
+    li.querySelector(".n").textContent = n.toFixed(2) + "M";
+    list.appendChild(li);
+  });
+
+
+  // ---- Deep interaction layer ----
+  const progress = document.getElementById("progress");
+  const backTop = document.getElementById("backTop");
+  const navMenu = document.getElementById("navMenu");
+  const mobileNav = document.getElementById("mobileNav");
+  const palette = document.getElementById("palette");
+  const paletteInput = document.getElementById("paletteInput");
+
+  function updateScrollUI(){
+    const h = document.documentElement.scrollHeight - window.innerHeight;
+    const pct = h > 0 ? (window.scrollY / h) * 100 : 0;
+    if(progress) progress.style.width = pct + "%";
+    if(backTop) backTop.classList.toggle("show", window.scrollY > 500);
+  }
+  window.addEventListener("scroll", updateScrollUI, {passive:true});
+  updateScrollUI();
+  backTop?.addEventListener("click", () => window.scrollTo({top:0,behavior:"smooth"}));
+
+  navMenu?.addEventListener("click", () => {
+    const open = mobileNav.classList.toggle("open");
+    navMenu.setAttribute("aria-expanded", String(open));
+  });
+  mobileNav?.querySelectorAll("a").forEach(a => a.addEventListener("click", () => mobileNav.classList.remove("open")));
+
+  function openPalette(){ palette.classList.add("open"); palette.setAttribute("aria-hidden","false"); paletteInput.value=""; paletteInput.focus(); }
+  function closePalette(){ palette.classList.remove("open"); palette.setAttribute("aria-hidden","true"); }
+  window.addEventListener("keydown", e => {
+    if((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k"){ e.preventDefault(); openPalette(); }
+    if(e.key==="Escape") closePalette();
+  });
+  palette?.addEventListener("click", e => { if(e.target===palette) closePalette(); });
+  palette?.querySelectorAll("[data-jump]").forEach(btn => btn.addEventListener("click", () => { closePalette(); document.querySelector(btn.dataset.jump)?.scrollIntoView({behavior:"smooth"}); }));
+  paletteInput?.addEventListener("input", () => {
+    const q = paletteInput.value.toLowerCase();
+    palette.querySelectorAll(".palette-item").forEach(b => b.hidden = !b.textContent.toLowerCase().includes(q));
+  });
+
+  // Make tokenizer boxes selectable without changing tokenizer.js/json.
+  toksEl?.addEventListener("click", e => {
+    const box = e.target.closest(".t");
+    if(!box || !tok) return;
+    toksEl.querySelectorAll(".t").forEach(x => x.removeAttribute("data-selected"));
+    box.dataset.selected = "true";
+    const id = Number(box.querySelector("small")?.textContent);
+    const piece = tok.tokenText(id);
+    const sel = id >= 0 ? piece : "";
+    document.getElementById("selectedToken").innerHTML = "";
+    const main = document.getElementById("selectedToken");
+    main.textContent = sel.replace(/ /g,"·").replace(/\n/g,"↵").replace(/\t/g,"→") || "∅";
+    const sm = document.createElement("small"); sm.textContent = piece ? "exact token text" : "empty token"; main.appendChild(sm);
+    document.getElementById("selectedId").textContent = String(id);
+    document.getElementById("selectedChars").textContent = String(piece.length);
+    document.getElementById("selectedBytes").textContent = String(new TextEncoder().encode(piece).length);
+    document.getElementById("selectedPos").textContent = String([...toksEl.children].indexOf(box)+1);
+    document.getElementById("copyToken").dataset.value = piece;
+  });
+  document.getElementById("copyToken")?.addEventListener("click", async function(){
+    const v=this.dataset.value;
+    if(!v) return;
+    try{await navigator.clipboard.writeText(v);this.textContent="copied";setTimeout(()=>this.textContent="copy token",1000)}catch{}
+  });
+
+  // Illustrative causal-attention matrix.
+  const heatGrid=document.getElementById("heatGrid");
+  if(heatGrid){
+    for(let r=0;r<12;r++) for(let c=0;c<12;c++){
+      const cell=document.createElement("div"); cell.className="heat-cell";
+      if(c>r){cell.style.opacity=".08";} else {cell.style.setProperty("--a",(0.12+((r-c)/12)*0.34).toFixed(2)); if(c===r) cell.classList.add("hot");}
+      cell.title=c>r?"masked: future token":"visible context"; heatGrid.appendChild(cell);
+    }
+  }
+
+  // Source explorer uses the same real source counts already shown on the page.
+  const sourceData=[
+    {name:"Simple English Wikipedia",desc:"General language · human-written reference material.",tokens:"82.76M tokens",license:"CC BY-SA 4.0",pct:82.76,note:"Largest source in the listed corpus."},
+    {name:"Python documentation",desc:"Python language and documentation material.",tokens:"3.51M tokens",license:"PSF",pct:3.51,note:"Technical language and programming examples."},
+    {name:"PostgreSQL docs and tests",desc:"SQL, database behavior and test material.",tokens:"3.07M tokens",license:"PostgreSQL License",pct:3.07,note:"Adds database and SQL vocabulary to the corpus."},
+    {name:"CPython standard library",desc:"Real Python standard-library source material.",tokens:"2.54M tokens",license:"PSF v2",pct:2.54,note:"Adds code-shaped text and technical syntax."},
+    {name:"37 RFCs",desc:"Networking and protocol specifications.",tokens:"1.23M tokens",license:"IETF Trust",pct:1.23,note:"Adds protocol and standards language."},
+    {name:"OWASP Cheat Sheets",desc:"Security guidance and defensive technical writing.",tokens:"0.69M tokens",license:"CC BY-SA 4.0",pct:0.69,note:"Adds application-security vocabulary."},
+    {name:"Original notes",desc:"Original technical writing in the project corpus.",tokens:"0.14M tokens",license:"own",pct:0.14,note:"Smallest listed source, retained as project-authored material."}
+  ];
+  const tabs=document.getElementById("sourceTabs");
+  if(tabs){
+    sourceData.forEach((d,i)=>{
+      const b=document.createElement("button");b.className="source-tab";b.type="button";b.innerHTML=`<b>${d.name}</b><span>${d.tokens}</span>`;if(i===0)b.classList.add("active");
+      b.addEventListener("click",()=>{tabs.querySelectorAll(".source-tab").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.getElementById("sourceName").textContent=d.name;document.getElementById("sourceDesc").textContent=d.desc;document.getElementById("sourceTokens").textContent=d.tokens;document.getElementById("sourceLicense").textContent=d.license;document.getElementById("sourceBar").style.width=Math.max(1,d.pct/82.76*100)+"%";document.getElementById("sourceNote").textContent=d.note;});tabs.appendChild(b);
+    });
+  }
+
+  // Tiny glossary, project-specific rather than generic marketing copy.
+  const glossary={
+    "Token":"A piece of text represented by one integer ID in the tokenizer vocabulary.",
+    "BPE":"Byte-level byte-pair encoding: the tokenizer begins with bytes and learns frequent merges into reusable pieces.",
+    "Context":"The number of token positions the model can process in one window; the listed V4-M context is 256 and V4-XL is 512.",
+    "Causal attention":"Attention that can read earlier positions but is prevented from looking into future positions during next-token training.",
+    "Loss":"A numeric measure of how far the model's predicted next-token distribution is from the correct next token.",
+    "Instruction tuning":"A later training stage using conversations so the pretrained model learns a more useful response format.",
+    "Checkpoint":"A saved model state containing learned parameters at a particular point in training."
+  };
+  const gl=document.getElementById("glossary"), ge=document.getElementById("termExplain");
+  if(gl) Object.entries(glossary).forEach(([term,desc],i)=>{const b=document.createElement("button");b.className="term";b.type="button";b.textContent=term;b.addEventListener("click",()=>{gl.querySelectorAll(".term").forEach(x=>x.classList.remove("active"));b.classList.add("active");ge.textContent=desc});gl.appendChild(b);});
+
+  const statusText=`ZYRNEXA research build\n\nTokenizer: tokenizer.js + tokenizer.json\nV4-M: ~1,500 / 30,030 planned steps\nV4-M train loss: 4.56\nV4-M validation loss: 5.15\nV4-XL: 29.34M parameters · 8 layers · 8 heads · 512 context\nChat tuning: 17,953 conversations prepared\nInference endpoint: not deployed`;
+  document.getElementById("copyStatus")?.addEventListener("click",async function(){try{await navigator.clipboard.writeText(statusText);this.textContent="copied";setTimeout(()=>this.textContent="copy",1000)}catch{}});
+
+  // Respect reduced motion for smooth jumps.
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){document.documentElement.style.scrollBehavior="auto";}
+
+})();
+</script>
+
+</body></html>

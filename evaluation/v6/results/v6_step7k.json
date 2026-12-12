@@ -1,0 +1,1025 @@
+{
+ "checkpoint": "/kaggle/input/notebooks/princeajcuyos/zyrnexa-v6-train/zyrnexa/checkpoints/v6_125m/best.pt",
+ "step": 7000,
+ "date": "2026-11-19 23:17",
+ "greedy": true,
+ "max_new_tokens": 160,
+ "zx_code_50": {
+  "pass@1": 0.0,
+  "passed": 0,
+  "total": 50,
+  "details": [
+   {
+    "id": "zx/add",
+    "pass": false,
+    "completion": "    return sum(a, b) + b\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_b7s6zeeq/prog.py\", line 6, in <module>\n    assert add(2, 3) == 5\n           ~~~^^^^^^\n  File \"/tmp/zx_eval_b7s6zeeq/prog.py\", line 3, in add\n    return sum(a, b) + b\n           ~~~^^^^^^\nTypeError: 'int' object is not iterable\n"
+   },
+   {
+    "id": "zx/is_even",
+    "pass": false,
+    "completion": "    return n == 1 and n == 2 and n == 3 and n == 4 and n == 5 and n == 6 and n == 7 and n == 8 and n == 9 and n == 9 and n == 10 and n == 11 and n == 12 and n == 12 and n == 13 and n == 14 and n == 15 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n == 16 and n ==\n",
+    "error": "                                                                                                                                                                                                                                                                              ^\nSyntaxError: invalid syntax\n"
+   },
+   {
+    "id": "zx/maximum",
+    "pass": false,
+    "completion": "    return nums[0] + nums[1] + nums[0] + nums[1] + nums[0] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1\n",
+    "error": "                                                                                                                                                                                                                                                                        ^\nSyntaxError: '[' was never closed\n"
+   },
+   {
+    "id": "zx/reverse_string",
+    "pass": false,
+    "completion": "    return ''.join(s.split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_')[1].split('_\n",
+    "error": "                                                                                                                                                                                                                                            ^\nSyntaxError: unterminated string literal (detected at line 3)\n"
+   },
+   {
+    "id": "zx/count_vowels",
+    "pass": false,
+    "completion": "    return s.count() == 0\n",
+    "error": "\"/tmp/zx_eval_m78alxh_/prog.py\", line 6, in <module>\n    assert count_vowels('Hello World') == 3\n           ~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/tmp/zx_eval_m78alxh_/prog.py\", line 3, in count_vowels\n    return s.count() == 0\n           ~~~~~~~^^\nTypeError: count expected at least 1 argument, got 0\n"
+   },
+   {
+    "id": "zx/factorial",
+    "pass": false,
+    "completion": "    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n    n = n\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_yw7ubfd9/prog.py\", line 37, in <module>\n    assert factorial(0) == 1\n           ^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/fibonacci",
+    "pass": false,
+    "completion": "    n = fibonacci(n)\n    return n\n",
+    "error": "\", line 3, in fibonacci\n    n = fibonacci(n)\n  File \"/tmp/zx_eval_b4qa5yv_/prog.py\", line 3, in fibonacci\n    n = fibonacci(n)\n  File \"/tmp/zx_eval_b4qa5yv_/prog.py\", line 3, in fibonacci\n    n = fibonacci(n)\n  [Previous line repeated 996 more times]\nRecursionError: maximum recursion depth exceeded\n"
+   },
+   {
+    "id": "zx/is_palindrome",
+    "pass": false,
+    "completion": "    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s):\n        return False\n    if not is_palindrome(s\n",
+    "error": "  File \"/tmp/zx_eval_dy4kpt38/prog.py\", line 23\n    if not is_palindrome(s\n                        ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/sum_list",
+    "pass": false,
+    "completion": "    return nums[0] + nums[1] + nums[0] + nums[1] + nums[0] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1\n",
+    "error": "                                                                                                                                                                                                                                                                        ^\nSyntaxError: '[' was never closed\n"
+   },
+   {
+    "id": "zx/average",
+    "pass": false,
+    "completion": "    return nums[0] + nums[1] + nums[2] + nums[3] + nums[4] + nums[5] + nums[6] + nums[7] + nums[8] + nums[9] + nums[10] + nums[11] + nums[12] + nums[12] + nums[13] + nums[14] + nums[14] + nums[15] + nums[16] + nums[16] + nums[17] + nums[18] + nums[18] + nums[20] + nums[21] + nums[22] + nums[23] + nums[24] + nums[25] + nums[26] + nums[28] + nums[29\n",
+    "error": "                                                                                                                                                                                                                                                                        ^\nSyntaxError: '[' was never closed\n"
+   },
+   {
+    "id": "zx/square_all",
+    "pass": false,
+    "completion": "    return sorted(nums, key=lambda x: x[0] if x[0] == x else x[1] for x in x else x[2] if x[0] == x else x[2] if x[0] == x else x[1] == x else x[2] == x else x[3] == x else x[4] == x else x[5] == x else x[6] == x else x[7] == x else x[8] == x else x[9] == x else x[10] == x else x[11] == x else x[12] == x else x[13] == x else x[14] == x else x[15] == x\n",
+    "error": " x[3] == x else x[4] == x else x[5] == x else x[6] == x else x[7] == x else x[8] == x else x[9] == x else x[10] == x else x[11] == x else x[12] == x else x[13] == x else x[14] == x else x[15] == x\n                        ^^^^\nSyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?\n"
+   },
+   {
+    "id": "zx/filter_positive",
+    "pass": false,
+    "completion": "    if nums[0] == 'a':\n        return nums[1]\n    elif nums[0] == 'b':\n        return nums[1]\n    elif nums[0] == 'c':\n        return nums[1]\n    elif nums[0] == 'd':\n        return nums[1]\n    elif nums[0] == 'd':\n        return nums[1]\n    elif nums[0] == 'f':\n        return nums[1]\n    elif nums[0] == 'f':\n        return nums[1]\n    elif nums[0] == 'f':\n        return nums[1]\n    elif nums[0] == 'f':\n        return nums[1]\n    elif nums[0] == 'f':\n        return nums[1]\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_8xi1ejbp/prog.py\", line 25, in <module>\n    assert filter_positive([-1, 2, 0, 5]) == [2, 5]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/word_count",
+    "pass": false,
+    "completion": "    return len(text) == 0\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_of39zvsl/prog.py\", line 6, in <module>\n    assert word_count('hello big world') == 3\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/capitalize_words",
+    "pass": false,
+    "completion": "    return text.lower() in text.lower()\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_2i83slv_/prog.py\", line 6, in <module>\n    assert capitalize_words('hello world') == 'Hello World'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/is_prime",
+    "pass": false,
+    "completion": "    return n == 0\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_bnx3c62q/prog.py\", line 6, in <module>\n    assert is_prime(2)\n           ~~~~~~~~^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/gcd",
+    "pass": false,
+    "completion": "    return a * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b * b + b *\n",
+    "error": "                                                                                                                                                                                                                                                                              ^\nSyntaxError: invalid syntax\n"
+   },
+   {
+    "id": "zx/remove_duplicates",
+    "pass": false,
+    "completion": "    return sorted(items, key=lambda x: x[0] == x[1] and x[0] == x[2] and x[1] == x[2] and x[2] == x[3] and x[3] == x[4] and x[5] == x[6] and x[7] == x[8] and x[9] == x[10] and x[11] == x[12] and x[13] == x[14] and x[15] == x[16] and x[17] == x[18] and x[18] == x[19] and x[20] == x[21] and x[22] == x[23]\n",
+    "error": "0] == x[2] and x[1] == x[2] and x[2] == x[3] and x[3] == x[4] and x[5] == x[6] and x[7] == x[8] and x[9] == x[10] and x[11] == x[12] and x[13] == x[14] and x[15] == x[16] and x[17] == x[18] and x[18] == x[19] and x[20] == x[21] and x[22] == x[23]\n                 ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/flatten",
+    "pass": false,
+    "completion": "    for item in lists:\n        if item.startswith('_'):\n            return item\n        else:\n            return item\n\n    return sorted(lists, key=lambda x: x[0], reverse=True)\n",
+    "error": "24ghtv6l/prog.py\", line 12, in <module>\n    assert flatten([[1, 2], [3], []]) == [1, 2, 3]\n           ~~~~~~~^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/zx_eval_24ghtv6l/prog.py\", line 4, in flatten\n    if item.startswith('_'):\n       ^^^^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'startswith'\n"
+   },
+   {
+    "id": "zx/char_frequency",
+    "pass": false,
+    "completion": "    s = str(s)\n    return s\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_mol9nq8u/prog.py\", line 7, in <module>\n    assert char_frequency('aab') == {'a': 2, 'b': 1}\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/celsius_to_fahrenheit",
+    "pass": false,
+    "completion": "    return c.get_celsius(c)\n",
+    "error": "wfoi1/prog.py\", line 6, in <module>\n    assert celsius_to_fahrenheit(0) == 32\n           ~~~~~~~~~~~~~~~~~~~~~^^^\n  File \"/tmp/zx_eval_zajwfoi1/prog.py\", line 3, in celsius_to_fahrenheit\n    return c.get_celsius(c)\n           ^^^^^^^^^^^^^\nAttributeError: 'int' object has no attribute 'get_celsius'\n"
+   },
+   {
+    "id": "zx/clamp",
+    "pass": false,
+    "completion": "    return x * low + low * high\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_rjmqbjc2/prog.py\", line 6, in <module>\n    assert clamp(5, 0, 10) == 5\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/last_element",
+    "pass": false,
+    "completion": "    return items.get(0) == 0\n",
+    "error": "File \"/tmp/zx_eval_ibzn9p09/prog.py\", line 6, in <module>\n    assert last_element([1, 2, 3]) == 3\n           ~~~~~~~~~~~~^^^^^^^^^^^\n  File \"/tmp/zx_eval_ibzn9p09/prog.py\", line 3, in last_element\n    return items.get(0) == 0\n           ^^^^^^^^^\nAttributeError: 'list' object has no attribute 'get'\n"
+   },
+   {
+    "id": "zx/count_occurrences",
+    "pass": false,
+    "completion": "    return len(items) == 0\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_tz9hkzvu/prog.py\", line 6, in <module>\n    assert count_occurrences([1, 2, 1], 1) == 2\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/merge_dicts",
+    "pass": false,
+    "completion": "    return dict(a, b)\n",
+    "error": "al_zg1yoyxm/prog.py\", line 6, in <module>\n    assert merge_dicts({'x': 1}, {'x': 2, 'y': 3}) == {'x': 2, 'y': 3}\n           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/zx_eval_zg1yoyxm/prog.py\", line 3, in merge_dicts\n    return dict(a, b)\nTypeError: dict expected at most 1 argument, got 2\n"
+   },
+   {
+    "id": "zx/sort_by_length",
+    "pass": false,
+    "completion": "    return sorted(words, key=lambda x: x[0] if x[0] == x else x[1] for x in x else x[2] if x[0] == x else x[2] if x[1] == x else x[2] == x else x[3] == x else x[4] == x else x[5] == x else x[6] == x else x[7] == x else x[8] == x else x[9] == x else x[10] == x else x[11] == x else x[12] == x else x[13] == x else x[14] == x else x[15] == x else x[16] == x\n",
+    "error": "[4] == x else x[5] == x else x[6] == x else x[7] == x else x[8] == x else x[9] == x else x[10] == x else x[11] == x else x[12] == x else x[13] == x else x[14] == x else x[15] == x else x[16] == x\n                         ^^^^\nSyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?\n"
+   },
+   {
+    "id": "zx/digits_sum",
+    "pass": false,
+    "completion": "    n = n + 1\n    return n\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_svrpl0jl/prog.py\", line 7, in <module>\n    assert digits_sum(123) == 6\n           ^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/is_anagram",
+    "pass": false,
+    "completion": "    return a == b\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval__dcuoqur/prog.py\", line 6, in <module>\n    assert is_anagram('listen', 'silent')\n           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/chunk",
+    "pass": false,
+    "completion": "    if size == 0:\n        return 0\n    if size == 1:\n        return 0\n    if size == 2:\n        return 0\n    if size == 3:\n        return 0\n    if size == 4:\n        return 0\n    if size == 5:\n        return 0\n    if size == 6:\n        return 0\n    if size == 7:\n        return 0\n    if size == 8:\n        return 0\n    if size == 9:\n        return 0\n    if size == 10:\n        return 0\n    if size == 11:\n        return 0\n    if size == 12:\n        return 0\n    if size == 13:\n        return 0\n    if size == 14:\n        return 0\n    if size == 15:\n        return 0\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_qap2t20j/prog.py\", line 37, in <module>\n    assert chunk([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/power_of_two",
+    "pass": false,
+    "completion": "    return False\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_rh0qiomw/prog.py\", line 6, in <module>\n    assert power_of_two(8)\n           ~~~~~~~~~~~~^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/index_of",
+    "pass": false,
+    "completion": "    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        return None\n    if not items:\n        retu",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval__rekpi6l/prog.py\", line 41, in <module>\n    assert index_of([4, 5, 6], 5) == 1\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/strip_whitespace",
+    "pass": false,
+    "completion": "    return [line.strip() for line in lines if line.strip() in ['a', 'b', 'c', 'd', 'e', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f', 'f\n",
+    "error": "                                                                                                                                                                                                                                            ^\nSyntaxError: unterminated string literal (detected at line 3)\n"
+   },
+   {
+    "id": "zx/min_max",
+    "pass": false,
+    "completion": "    if nums == 0:\n        return nums\n    if nums == 1:\n        return nums\n    if nums == 2:\n        return nums\n    if nums == 3:\n        return nums\n    if nums == 4:\n        return nums\n    if nums == 5:\n        return nums\n    if nums == 6:\n        return nums\n    if nums == 7:\n        return nums\n    if nums == 8:\n        return nums\n    if nums == 9:\n        return nums\n    if nums == 10:\n        return nums\n    if nums == 11:\n        return nums\n    if nums == 12:\n        return nums\n    if nums == 13:\n        return nums\n    if nums == 14:\n        return nums\n    if nums == 15:\n      ",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_p3uzw59w/prog.py\", line 37, in <module>\n    assert min_max([3, 1, 2]) == (1, 3)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/count_words",
+    "pass": false,
+    "completion": "    return ''.join(text.encode('ascii') for _ in text.split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].\n",
+    "error": ";')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].split(';')[1].\n                  ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/second_largest",
+    "pass": false,
+    "completion": "    return nums[0] + nums[1] + nums[0] + nums[1] + nums[0] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1] + nums[1\n",
+    "error": "                                                                                                                                                                                                                                                                        ^\nSyntaxError: '[' was never closed\n"
+   },
+   {
+    "id": "zx/binary_search",
+    "pass": false,
+    "completion": "    if len(items) == 0:\n        return 0\n    else:\n        return 0\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_vxy05cb4/prog.py\", line 9, in <module>\n    assert binary_search([1, 3, 5, 7], 5) == 2\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/read_lines",
+    "pass": false,
+    "completion": "    lines = []\n    for line in path:\n        line = line.rstrip()\n        lines.append(line)\n    return lines\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_7po8r71e/prog.py\", line 10, in <module>\n    assert open('t.txt', 'w').write('a\\nb\\n') and read_lines('t.txt') == ['a', 'b']\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/write_text",
+    "pass": false,
+    "completion": "    with open(path, 'r') as f:\n        text = f.read()\n    with open(path, 'w') as f:\n        text = f.read()\n    with open(path, 'w') as f:\n        text = f.read()\n    with open(path, 'w') as f:\n        text = f.read()\n    with open(path, 'w') as f:\n        text = f.read()\n    with open(path, 'w') as f:\n        text = f.read()\n    with open(path, 'w') as f:\n        text = f.read()\n    with open(path, 'w') as f:\n        text = f.read()\n    with open(path, 'w\n",
+    "error": "  File \"/tmp/zx_eval_508j79vf/prog.py\", line 19\n    with open(path, 'w\n                    ^\nSyntaxError: unterminated string literal (detected at line 19)\n"
+   },
+   {
+    "id": "zx/parse_csv_line",
+    "pass": false,
+    "completion": "    line = line.split(' ')\n    if len(line) == 1:\n        return line\n    else:\n        return line\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_yw_ieuuv/prog.py\", line 10, in <module>\n    assert parse_csv_line('a, b ,c') == ['a', 'b', 'c']\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/safe_divide",
+    "pass": false,
+    "completion": "    return a * b == b\n",
+    "error": "Traceback (most recent call last):\n  File \"/tmp/zx_eval_67r7h9qh/prog.py\", line 6, in <module>\n    assert safe_divide(6, 3) == 2\n           ^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/is_valid_port",
+    "pass": false,
+    "completion": "    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_valid_port(port):\n        return False\n    if not is_val",
+    "error": "  File \"/tmp/zx_eval_c1zbgqkt/prog.py\", line 27\n    if not is\n           ^^\nSyntaxError: invalid syntax\n"
+   },
+   {
+    "id": "zx/is_valid_ipv4",
+    "pass": false,
+    "completion": "    if not is_valid_ipv6(addr):\n        return False\n    return False\n",
+    "error": "ine 8, in <module>\n    assert is_valid_ipv4('192.168.0.1')\n           ~~~~~~~~~~~~~^^^^^^^^^^^^^^^\n  File \"/tmp/zx_eval_d7e6yx50/prog.py\", line 3, in is_valid_ipv4\n    if not is_valid_ipv6(addr):\n           ^^^^^^^^^^^^^\nNameError: name 'is_valid_ipv6' is not defined. Did you mean: 'is_valid_ipv4'?\n"
+   },
+   {
+    "id": "zx/mask_password",
+    "pass": false,
+    "completion": "    return ''.join(password.encode('ascii') for _ in range(len(password.encode('ascii'))))\n",
+    "error": "mp/zx_eval_38k7_cqv/prog.py\", line 3, in mask_password\n    return ''.join(password.encode('ascii') for _ in range(len(password.encode('ascii'))))\n           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: sequence item 0: expected str instance, bytes found\n"
+   },
+   {
+    "id": "zx/strong_password",
+    "pass": false,
+    "completion": "    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(pw)\n    if not os.path.exists(pw):\n        os.makedirs(\n",
+    "error": "  File \"/tmp/zx_eval_ha44gzr5/prog.py\", line 20\n    os.makedirs(\n               ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/escape_html",
+    "pass": false,
+    "completion": "    text = text.replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replace(' ', '').replac",
+    "error": "                                                                                                                                                                                                                                                                        ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/sha256_hex",
+    "pass": false,
+    "completion": "    return hashlib.md5(data).hexdigest()\n",
+    "error": "== 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'\n           ~~~~~~~~~~^^^^^^^^\n  File \"/tmp/zx_eval_dekw5rpp/prog.py\", line 3, in sha256_hex\n    return hashlib.md5(data).hexdigest()\n           ^^^^^^^\nNameError: name 'hashlib' is not defined. Did you forget to import 'hashlib'?\n"
+   },
+   {
+    "id": "zx/extract_emails",
+    "pass": false,
+    "completion": "    return [x for x in text if x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x\n",
+    "error": "igit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x.isdigit() and x\n           ^\nSyntaxError: '[' was never closed\n"
+   },
+   {
+    "id": "zx/count_failed_logins",
+    "pass": false,
+    "completion": "    return log_lines.get('Failed password') == 0\n",
+    "error": "    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/zx_eval_zjpslc0o/prog.py\", line 3, in count_failed_logins\n    return log_lines.get('Failed password') == 0\n           ^^^^^^^^^^^^^\nAttributeError: 'list' object has no attribute 'get'\n"
+   },
+   {
+    "id": "zx/parse_query",
+    "pass": false,
+    "completion": "    query = query.replace('a=1&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b\n",
+    "error": "al_3zjojn3d/prog.py\", line 3\n    query = query.replace('a=1&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b=2&b\n                          ^\nSyntaxError: unterminated string literal (detected at line 3)\n"
+   },
+   {
+    "id": "zx/rot13",
+    "pass": false,
+    "completion": "    text = text.replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replace('\"', '').replac",
+    "error": "                                                                                                                                                                                                                                                                        ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/top_ips",
+    "pass": false,
+    "completion": "    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n)\n    n = int(n\n",
+    "error": "  File \"/tmp/zx_eval_33wnd5kp/prog.py\", line 25\n    n = int(n\n           ^\nSyntaxError: '(' was never closed\n"
+   }
+  ]
+ },
+ "zx_sec_100": {
+  "acc_pmi": 0.38,
+  "acc": 0.33,
+  "acc_norm": 0.37,
+  "chance": 0.25,
+  "pick_longest_baseline": 0.28,
+  "total": 100,
+  "note": "acc_pmi is the headline (length-neutral). acc/acc_norm are length-biased: the correct option is the longest in many questions, see pick_longest_baseline.",
+  "details": [
+   {
+    "id": "sec/000",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/001",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/002",
+    "pick": 1,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/003",
+    "pick": 3,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/004",
+    "pick": 1,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/005",
+    "pick": 2,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/006",
+    "pick": 1,
+    "pick_norm": 0,
+    "pick_pmi": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/007",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/008",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/009",
+    "pick": 1,
+    "pick_norm": 0,
+    "pick_pmi": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/010",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/011",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/012",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/013",
+    "pick": 0,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/014",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/015",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/016",
+    "pick": 2,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/017",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/018",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/019",
+    "pick": 3,
+    "pick_norm": 0,
+    "pick_pmi": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/020",
+    "pick": 2,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/021",
+    "pick": 2,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/022",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 3,
+    "answer": 0
+   },
+   {
+    "id": "sec/023",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/024",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/025",
+    "pick": 3,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/026",
+    "pick": 2,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 3
+   },
+   {
+    "id": "sec/027",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/028",
+    "pick": 0,
+    "pick_norm": 3,
+    "pick_pmi": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/029",
+    "pick": 1,
+    "pick_norm": 0,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/030",
+    "pick": 3,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/031",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 3,
+    "answer": 0
+   },
+   {
+    "id": "sec/032",
+    "pick": 3,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/033",
+    "pick": 0,
+    "pick_norm": 2,
+    "pick_pmi": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/034",
+    "pick": 2,
+    "pick_norm": 3,
+    "pick_pmi": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/035",
+    "pick": 2,
+    "pick_norm": 1,
+    "pick_pmi": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/036",
+    "pick": 2,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/037",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/038",
+    "pick": 1,
+    "pick_norm": 3,
+    "pick_pmi": 0,
+    "answer": 3
+   },
+   {
+    "id": "sec/039",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/040",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/041",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/042",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/043",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/044",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/045",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/046",
+    "pick": 1,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/047",
+    "pick": 3,
+    "pick_norm": 2,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/048",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/049",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 2,
+    "answer": 3
+   },
+   {
+    "id": "sec/050",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/051",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 2,
+    "answer": 3
+   },
+   {
+    "id": "sec/052",
+    "pick": 2,
+    "pick_norm": 0,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/053",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/054",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/055",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/056",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/057",
+    "pick": 1,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/058",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/059",
+    "pick": 3,
+    "pick_norm": 0,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/060",
+    "pick": 2,
+    "pick_norm": 0,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/061",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/062",
+    "pick": 0,
+    "pick_norm": 1,
+    "pick_pmi": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/063",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/064",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/065",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/066",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/067",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/068",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/069",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/070",
+    "pick": 0,
+    "pick_norm": 1,
+    "pick_pmi": 0,
+    "answer": 2
+   },
+   {
+    "id": "sec/071",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/072",
+    "pick": 2,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/073",
+    "pick": 0,
+    "pick_norm": 2,
+    "pick_pmi": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/074",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/075",
+    "pick": 1,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/076",
+    "pick": 2,
+    "pick_norm": 3,
+    "pick_pmi": 0,
+    "answer": 3
+   },
+   {
+    "id": "sec/077",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/078",
+    "pick": 0,
+    "pick_norm": 1,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/079",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 3,
+    "answer": 0
+   },
+   {
+    "id": "sec/080",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/081",
+    "pick": 2,
+    "pick_norm": 3,
+    "pick_pmi": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/082",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/083",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/084",
+    "pick": 1,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/085",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/086",
+    "pick": 1,
+    "pick_norm": 3,
+    "pick_pmi": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/087",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/088",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/089",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 0,
+    "answer": 2
+   },
+   {
+    "id": "sec/090",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/091",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/092",
+    "pick": 1,
+    "pick_norm": 1,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/093",
+    "pick": 3,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/094",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/095",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/096",
+    "pick": 0,
+    "pick_norm": 0,
+    "pick_pmi": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/097",
+    "pick": 2,
+    "pick_norm": 2,
+    "pick_pmi": 3,
+    "answer": 0
+   },
+   {
+    "id": "sec/098",
+    "pick": 0,
+    "pick_norm": 3,
+    "pick_pmi": 2,
+    "answer": 3
+   },
+   {
+    "id": "sec/099",
+    "pick": 3,
+    "pick_norm": 3,
+    "pick_pmi": 3,
+    "answer": 3
+   }
+  ]
+ }
+}

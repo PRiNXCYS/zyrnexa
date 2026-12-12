@@ -1,0 +1,15 @@
+/chat*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/vendor/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+/models/*
+  Cross-Origin-Resource-Policy: same-origin
+/models/*/fp16/*
+  Cache-Control: public, max-age=31536000, immutable
+/models/*/fp32/*
+  Cache-Control: public, max-age=31536000, immutable
+/tokenizer.js
+  Cross-Origin-Resource-Policy: same-origin

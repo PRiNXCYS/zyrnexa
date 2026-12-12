@@ -1,0 +1,37 @@
+# big / generated
+.venv/
+.pytest_cache/
+.superpowers/
+__pycache__/
+checkpoints/
+data/
+work/
+kaggle/
+branding/
+site/node_modules/
+site/.wrangler/
+site/public/models/
+site/public/vendor/
+*.pt
+*.bin
+*.onnx
+*.safetensors
+*.npy
+*.npz
+*.wav
+*.mp3
+*.mp4
+*.webm
+*.log
+*.zip
+*.tar.gz
+*.bak*
+# secrets / personal
+.secrets/
+*.env
+.env*
+**/kaggle.json
+*token*.txt
+TRC_APPLICATION*
+trc_application_draft.md
+docs/linkedin_post*

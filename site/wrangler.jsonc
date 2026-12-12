@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4.154.0/config-schema.json",
+  "name": "zyrnexa",
+  "compatibility_date": "2026-11-01",
+  // Static site: everything is served from ./public.
+  "assets": {
+    "directory": "./public"
+  }
+}

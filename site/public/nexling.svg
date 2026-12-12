@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Nexling, ZYRNEXA's curious little alien mascot</title>
+  <desc id="desc">A soft, round-bodied silver alien with short asymmetrical side fins and warm gold eyes, floating in a dark circular field with token-like lights.</desc>
+  <defs>
+    <radialGradient id="space" cx="35%" cy="27%" r="85%"><stop stop-color="#202329"/><stop offset=".7" stop-color="#0c0e11"/><stop offset="1" stop-color="#050607"/></radialGradient>
+    <linearGradient id="pearl" x1=".18" y1=".08" x2=".82" y2=".95"><stop stop-color="#fffefa"/><stop offset=".45" stop-color="#e2e5e8"/><stop offset="1" stop-color="#9da5af"/></linearGradient>
+    <linearGradient id="fin" x1=".15" y1="0" x2=".85" y2="1"><stop stop-color="#f0d992"/><stop offset=".55" stop-color="#d6b25e"/><stop offset="1" stop-color="#987835"/></linearGradient>
+    <radialGradient id="cheek"><stop stop-color="#f0bd68" stop-opacity=".5"/><stop offset="1" stop-color="#f0bd68" stop-opacity="0"/></radialGradient>
+    <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="16" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <clipPath id="round"><circle cx="512" cy="512" r="464"/></clipPath>
+  </defs>
+  <circle cx="512" cy="512" r="480" fill="#030405"/>
+  <circle cx="512" cy="512" r="464" fill="url(#space)" stroke="#3a3e45" stroke-width="5"/>
+  <g clip-path="url(#round)" fill="none">
+    <circle cx="512" cy="512" r="398" stroke="#d6b25e" stroke-opacity=".2" stroke-width="2" stroke-dasharray="3 19"/>
+    <circle cx="512" cy="512" r="354" stroke="#dfe3e8" stroke-opacity=".08" stroke-width="2"/>
+    <path d="M245 706c65 97 161 154 267 154s202-57 267-154" stroke="#d6b25e" stroke-opacity=".18" stroke-width="2"/>
+  </g>
+  <!-- short, side-facing fins -->
+  <path d="M382 414c-55-36-112-37-124-9-12 27 31 67 94 77l39-20z" fill="url(#pearl)" stroke="#fffefa" stroke-opacity=".7" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M359 434q-42-18-75-16" fill="none" stroke="#929aa5" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+  <path d="M642 404c46-44 103-51 119-25 16 25-22 70-82 87l-42-16z" fill="url(#fin)" stroke="#f0d992" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M665 426q40-23 73-25" fill="none" stroke="#fff0c4" stroke-opacity=".68" stroke-width="5" stroke-linecap="round"/>
+  <!-- soft, round-bodied creature silhouette -->
+  <path d="M512 302c101 0 169 64 170 154 49 10 72 41 56 70-12 23-38 33-70 27-19 54-62 91-111 105-12 23-28 38-45 38s-33-15-45-38c-49-14-92-51-111-105-32 6-58-4-70-27-16-29 7-60 56-70 1-90 69-154 170-154z" fill="url(#pearl)" stroke="#fffefa" stroke-opacity=".72" stroke-width="5"/>
+  <path d="M402 376c-30 37-42 82-36 129" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="8" stroke-linecap="round"/>
+  <!-- expressive eyes -->
+  <ellipse cx="454" cy="448" rx="27" ry="35" fill="#17191d"/>
+  <ellipse cx="566" cy="438" rx="23" ry="31" fill="#17191d"/>
+  <ellipse cx="462" cy="438" rx="8" ry="10" fill="#fff"/>
+  <ellipse cx="573" cy="429" rx="7" ry="9" fill="#fff"/>
+  <ellipse cx="431" cy="507" rx="34" ry="20" fill="url(#cheek)"/>
+  <ellipse cx="589" cy="498" rx="32" ry="19" fill="url(#cheek)"/>
+  <path d="M486 505q27 23 53-3" fill="none" stroke="#795d2f" stroke-width="7" stroke-linecap="round"/>
+  <!-- tiny constellation of learned tokens -->
+  <path d="M512 581l20 12v26l-20 13-20-13v-26z" fill="#17191d" stroke="url(#fin)" stroke-width="4"/>
+  <path d="M503 602h18m-18 8h12" stroke="#f1d68f" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="438" cy="595" r="5" fill="#d6b25e"/><circle cx="585" cy="586" r="4" fill="#d6b25e"/>
+  <circle cx="306" cy="476" r="13" fill="#d6b25e" filter="url(#glow)"/><circle cx="306" cy="476" r="4" fill="#fff1c8"/>
+  <circle cx="739" cy="584" r="11" fill="#7cc8f2" filter="url(#glow)"/><circle cx="739" cy="584" r="3.5" fill="#e8f7ff"/>
+  <rect x="677" y="353" width="25" height="25" rx="7" transform="rotate(18 689 365)" fill="#d6b25e" opacity=".8"/>
+  <circle cx="512" cy="512" r="464" fill="none" stroke="#d6b25e" stroke-opacity=".8" stroke-width="3"/>
+</svg>

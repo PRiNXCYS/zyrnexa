@@ -1,0 +1,91 @@
+{
+  "torch": "2.15.0+cpu",
+  "threads": 4,
+  "python": "3.11.9",
+  "results": [
+    {
+      "config": {
+        "name": "S  (V3-size)",
+        "vocab_size": 4000,
+        "context_length": 256,
+        "d_model": 128,
+        "n_layers": 4,
+        "n_heads": 4,
+        "ff_mult": 4
+      },
+      "params": 1333504,
+      "batch": 16,
+      "steps_timed": 56,
+      "seconds_per_step": 0.5372258339284599,
+      "tokens_per_second": 7624.354119473426,
+      "tokens_per_hour": 27447674.830104332,
+      "target_tokens_20x": 26670080,
+      "hours_for_20x_tokens": 0.9716699197685235,
+      "initial_loss": 8.320640563964844,
+      "expected_initial_loss": 8.294049640102028
+    },
+    {
+      "config": {
+        "name": "M",
+        "vocab_size": 8000,
+        "context_length": 256,
+        "d_model": 256,
+        "n_layers": 6,
+        "n_heads": 8,
+        "ff_mult": 4
+      },
+      "params": 6838784,
+      "batch": 16,
+      "steps_timed": 16,
+      "seconds_per_step": 1.887170650000371,
+      "tokens_per_second": 2170.444946247545,
+      "tokens_per_hour": 7813601.806491162,
+      "target_tokens_20x": 136775680,
+      "hours_for_20x_tokens": 17.504818313927053,
+      "initial_loss": 9.036908149719238,
+      "expected_initial_loss": 8.987196820661973
+    },
+    {
+      "config": {
+        "name": "L",
+        "vocab_size": 8000,
+        "context_length": 256,
+        "d_model": 384,
+        "n_layers": 6,
+        "n_heads": 6,
+        "ff_mult": 4
+      },
+      "params": 13797120,
+      "batch": 16,
+      "steps_timed": 8,
+      "seconds_per_step": 4.122900162499718,
+      "tokens_per_second": 993.4754271412169,
+      "tokens_per_hour": 3576511.5377083807,
+      "target_tokens_20x": 275942400,
+      "hours_for_20x_tokens": 77.15406397844524,
+      "initial_loss": 9.06832504272461,
+      "expected_initial_loss": 8.987196820661973
+    },
+    {
+      "config": {
+        "name": "XL",
+        "vocab_size": 8000,
+        "context_length": 256,
+        "d_model": 512,
+        "n_layers": 8,
+        "n_heads": 8,
+        "ff_mult": 4
+      },
+      "params": 29410304,
+      "batch": 16,
+      "steps_timed": 4,
+      "seconds_per_step": 8.90410410000186,
+      "tokens_per_second": 460.0125912722813,
+      "tokens_per_hour": 1656045.3285802128,
+      "target_tokens_20x": 588206080,
+      "hours_for_20x_tokens": 355.1871859113242,
+      "initial_loss": 9.082071304321289,
+      "expected_initial_loss": 8.987196820661973
+    }
+  ]
+}

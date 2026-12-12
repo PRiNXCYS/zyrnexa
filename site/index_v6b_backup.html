@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZYRNEXA — From-Scratch Language Model</title>
+<meta name="description" content="ZYRNEXA is a 125M-parameter language model for code and defensive security, trained from random weights on 2.68B tokens of human-written, openly licensed text, on free GPUs.">
+<meta property="og:title" content="ZYRNEXA · From-Scratch Language Model">
+<meta property="og:description" content="A from-scratch 125M model that beats GPT-2 on most code and security text. No pretrained weights, human-written data, free GPUs.">
+<meta name="theme-color" content="#060708">
+<meta property="og:image" content="https://zyrnexa.princeajycuyos28.workers.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://zyrnexa.princeajycuyos28.workers.dev/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='22' fill='%23060708'/%3E%3Cpath d='M60 10 L104 34 V86 L60 110 L16 86 V34 Z' fill='none' stroke='%23dfe3e8' stroke-width='6'/%3E%3Ctext x='60' y='80' text-anchor='middle' font-family='Georgia' font-style='italic' font-size='58' fill='%23d6b25e'%3EZ%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;1,6..96,500&family=Manrope:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a black-tie lab. Silver for structure, gold as the signature, green / sky / orange only where they mean something. */
+:root {
+  --black: #060708;
+  --onyx: #0d0f12;
+  --onyx-2: #13161a;
+  --hair: #23272d;
+  --silver: #dfe3e8;
+  --silver-dim: #9aa1ab;
+  --silver-faint: #5d646e;
+  --gold: #d6b25e;
+  --gold-deep: #a8873a;
+  --gold-soft: rgba(214, 178, 94, 0.1);
+  --sky: #7cc8f2;
+  --green: #4fc28a;
+  --orange: #f0904a;
+  --display: "Bodoni Moda", "Didot", Georgia, serif;
+  --body: "Manrope", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; color: var(--silver); font: 400 16px/1.65 var(--body); overflow-x: hidden;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(214, 178, 94, 0.07), transparent 70%),
+    radial-gradient(40rem 30rem at -10% 40%, rgba(124, 200, 242, 0.035), transparent 70%),
+    var(--black);
+}
+::selection { background: rgba(214, 178, 94, 0.3); }
+a { color: var(--gold); text-underline-offset: 3px; }
+button, textarea { font: inherit; }
+a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 3px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(22px, env(safe-area-inset-left, 0px)); padding-right: max(22px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1, h2 { font-family: var(--display); font-weight: 500; letter-spacing: -0.01em; }
+h2 { font-size: clamp(34px, 5vw, 54px); line-height: 1.05; }
+h3 { font: 600 17px/1.3 var(--body); color: var(--silver); }
+p { margin: 0; max-width: 62ch; }
+.dim { color: var(--silver-dim); }
+.gold-text { background: linear-gradient(100deg, #f3dc9b 0%, var(--gold) 45%, var(--gold-deep) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.silver-text { background: linear-gradient(180deg, #ffffff 0%, #c9ced6 55%, #8e959f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.label { font: 500 12px var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); display: inline-flex; align-items: center; gap: 12px; }
+.label::before { content: ""; width: 28px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+section { padding-block: 62px; position: relative; }
+section::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(1076px, calc(100% - 44px)); height: 1px; background: linear-gradient(90deg, transparent, var(--hair) 15%, var(--gold-deep) 50%, var(--hair) 85%, transparent); opacity: 0.6; }
+.head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 26px; }
+
+/* Nav */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 31; background: var(--black); }
+nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: rgba(6, 7, 8, 0.78); backdrop-filter: blur(14px); border-bottom: 1px solid var(--hair); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
+.mark { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.mark svg { width: 34px; height: 34px; flex: none; }
+.wordmark { font: 500 19px/1 var(--display); letter-spacing: 0.14em; color: var(--silver); white-space: nowrap; }
+.wordmark em { font-style: italic; color: var(--gold); }
+.lockup { display: flex; align-items: center; gap: 22px; }
+.lockup svg { width: clamp(76px, 12vw, 104px); height: auto; flex: none; filter: drop-shadow(0 10px 30px rgba(214, 178, 94, 0.18)); }
+.lockup .mascot { width: clamp(76px, 10vw, 96px); height: clamp(76px, 10vw, 96px); flex: none; border-radius: 50%; filter: drop-shadow(0 8px 26px rgba(214, 178, 94, 0.16)); }
+.lockup .wordmark { font-size: clamp(30px, 5vw, 46px); }
+.lockup .est { margin-top: 10px; font: 500 12px var(--body); letter-spacing: 0.32em; color: var(--silver-dim); }
+nav ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
+nav ul a { color: var(--silver-dim); text-decoration: none; font: 500 14px var(--body); }
+nav ul a:hover { color: var(--silver); }
+nav ul a:focus-visible { color: var(--silver); }
+@media (max-width: 720px) {
+  nav .wrap { flex-wrap: wrap; gap: 10px 16px; padding-block: 10px 8px; }
+  nav ul { order: 2; width: 100%; gap: 22px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+  nav ul::-webkit-scrollbar { display: none; }
+  nav ul a { white-space: nowrap; font-size: 13px; }
+}
+
+/* Hero */
+.hero { padding-block: 46px 56px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 42px; }
+.hero-text { display: flex; flex-direction: column; gap: 18px; }
+.status { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font: 500 13px var(--mono); color: var(--green); border: 1px solid rgba(79, 194, 138, 0.4); border-radius: 999px; padding: 6px 14px; background: rgba(79, 194, 138, 0.06); }
+.status i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+@media (prefers-reduced-motion: no-preference) { .status i { animation: pulse 1.8s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.hero h1 { font-size: clamp(46px, 8.4vw, 104px); line-height: 0.98; max-width: 12ch; }
+.hero h1 em { font-style: italic; }
+.lede { font-size: 19px; color: var(--silver-dim); max-width: 56ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 14px 40px; }
+.fact b { display: block; font: 500 30px/1.1 var(--display); color: var(--silver); font-variant-numeric: lining-nums tabular-nums; }
+.fact span { font-size: 14px; color: var(--silver-dim); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: -6px; }
+.action { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--gold-deep); border-radius: 7px; color: var(--gold); text-decoration: none; font: 500 13px var(--mono); transition: background .2s ease, border-color .2s ease, transform .2s ease; }
+.action:hover { background: var(--gold-soft); border-color: var(--gold); transform: translateY(-1px); }
+.action.primary { color: var(--black); background: var(--gold); border-color: var(--gold); }
+.action.primary:hover { background: #edcf83; }
+.action:focus-visible { outline: 2px solid var(--silver); outline-offset: 3px; }
+
+/* Playground */
+.play { border: 1px solid var(--hair); border-radius: 14px; background: linear-gradient(180deg, var(--onyx-2), var(--onyx)); box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.04); overflow: hidden; min-width: 0; }
+.play-top { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--hair); font: 400 13px var(--mono); color: var(--silver-dim); }
+.play>summary { cursor: pointer; list-style: none; border: 0; }
+.play>summary::-webkit-details-marker { display: none; }
+.play>summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); margin-left: auto; }
+.play[open]>summary::after { content: "−"; }
+.play[open] .play-top { border-bottom-color: var(--hair); }
+.play-top b { color: var(--gold); font-weight: 600; }
+.play-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
+@media (max-width: 860px) { .play-body { grid-template-columns: minmax(0, 1fr); } }
+.play-main { min-width: 0; border-right: 1px solid var(--hair); }
+@media (max-width: 860px) { .play-main { border-right: 0; border-bottom: 1px solid var(--hair); } }
+.play label { display: block; padding: 16px 20px 0; font: 500 13px var(--body); color: var(--silver-dim); }
+.play textarea { display: block; width: 100%; min-height: 72px; resize: vertical; border: 0; padding: 8px 20px 14px; background: transparent; color: var(--silver); font: 400 17px/1.5 var(--mono); }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 16px; }
+.examples button { font: 500 12px var(--mono); color: var(--silver-dim); background: transparent; border: 1px solid var(--hair); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.examples button:hover { color: var(--gold); border-color: var(--gold-deep); }
+.toks { display: flex; flex-wrap: wrap; gap: 7px; padding: 18px 20px; min-height: 96px; border-top: 1px solid var(--hair); }
+.t { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; max-width: 100%; }
+.t span { font: 400 16px/1.2 var(--mono); padding: 5px 9px; border: 1px solid var(--c); border-radius: 4px; color: var(--silver); background: color-mix(in srgb, var(--c) 9%, transparent); white-space: pre; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.t small { font: 400 11px var(--mono); color: var(--silver-faint); font-variant-numeric: tabular-nums; }
+.t:hover span, .t.sel span { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--c), 0 8px 20px -10px var(--c); }
+.t.sel small { color: var(--c); }
+@media (prefers-reduced-motion: no-preference) { .t { animation: rise 0.4s ease-out both; } }
+@keyframes rise { from { transform: translateY(6px); } to { transform: none; } }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; border-top: 1px solid var(--hair); font: 400 12px var(--mono); color: var(--silver-dim); }
+.key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 7px; }
+.inspect { padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.inspect .big { font: 400 28px/1.2 var(--mono); color: var(--silver); padding: 14px; border: 1px solid var(--hair); border-radius: 8px; text-align: center; white-space: pre; overflow-x: auto; background: var(--black); }
+.inspect dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 16px; font-size: 14px; }
+.inspect dt { color: var(--silver-dim); }
+.inspect dd { margin: 0; text-align: right; font-family: var(--mono); color: var(--silver); overflow-wrap: anywhere; }
+.inspect .hint { font-size: 13px; color: var(--silver-faint); }
+.fold { border: 1px solid var(--hair); border-radius: 12px; background: rgba(13, 15, 18, .78); overflow: hidden; }
+.fold>summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; list-style: none; cursor: pointer; padding: 16px 18px; font: 600 14px var(--body); color: var(--silver); }
+.fold>summary::-webkit-details-marker { display: none; }
+.fold>summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); flex: none; }
+.fold[open]>summary::after { content: "−"; }
+.summary-detail { margin-left: auto; color: var(--silver-dim); font: 400 12px var(--mono); text-align: right; }
+.fold-inner { padding: 0 18px 18px; }
+.source-fold, .roadmap-fold { margin-top: 12px; }
+
+/* Model */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+.split > * { min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 6px; }
+.layer { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 14px 18px; border: 1px solid var(--hair); border-radius: 10px; background: var(--onyx); }
+.layer b { font: 600 15px var(--body); white-space: nowrap; }
+.layer span { font: 400 13px var(--mono); color: var(--silver-dim); text-align: right; }
+.layer.block { flex-direction: column; align-items: stretch; gap: 10px; border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-soft), transparent); }
+.layer.block .row { display: flex; justify-content: space-between; align-items: baseline; }
+.layer.block .x { font: 500 22px var(--display); color: var(--gold); }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.parts div { padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; font-size: 13px; color: var(--silver-dim); background: var(--black); }
+.parts b { display: block; font: 600 14px var(--body); color: var(--sky); margin-bottom: 2px; }
+.parts div + div b { color: var(--green); }
+.arrow { text-align: center; color: var(--silver-faint); font-size: 13px; line-height: 1; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 13px 0; border-bottom: 1px solid var(--hair); white-space: nowrap; }
+th + th, td + td { padding-left: 14px; }
+th { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--silver-dim); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+tr.now td { color: var(--gold); font-weight: 500; }
+tr.done td { color: var(--silver); }
+.notes { display: flex; flex-direction: column; gap: 20px; margin-top: 32px; }
+.note h3 { margin-bottom: 4px; }
+.note p { color: var(--silver-dim); font-size: 15px; }
+
+/* Generations Gallery */
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
+.gallery:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 4px; border-radius: 8px; }
+.gallery-hint { display: none; }
+.card { border: 1px solid var(--hair); border-radius: 12px; background: var(--onyx); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font: 500 12px var(--mono); }
+.card-head .tag { color: var(--gold); border: 1px solid var(--gold-deep); padding: 3px 8px; border-radius: 4px; }
+.card-head .meta { color: var(--silver-faint); }
+.codebox { font-variant-ligatures: none; background: var(--black); border: 1px solid var(--hair); border-radius: 8px; padding: 14px; font: 400 13px/1.5 var(--mono); color: var(--silver); overflow-x: auto; white-space: pre; }
+.codebox em { color: var(--gold); font-style: normal; }
+.codebox .kw { color: var(--sky); }
+.card p { font-size: 13px; color: var(--silver-dim); line-height: 1.5; }
+
+/* Training */
+.chart { border: 1px solid var(--hair); border-radius: 14px; padding: 18px; background: var(--onyx); position: relative; }
+.chart-note { display: flex; align-items: center; gap: 9px; margin: -4px 0 18px; color: var(--silver-dim); font: 400 12px/1.5 var(--mono); }
+.chart-note i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.run-dashboard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 14px; }
+.run-panel { min-width: 0; padding: 20px; border: 1px solid var(--hair); border-radius: 14px; background: linear-gradient(145deg, var(--onyx-2), var(--onyx)); }
+.run-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 15px; }
+.run-top strong { display: block; color: var(--silver); font: 600 15px var(--body); }
+.run-top span { color: var(--silver-dim); font: 400 11px var(--mono); text-align: right; }
+.run-progress { height: 8px; overflow: hidden; border-radius: 99px; background: var(--hair); }
+.run-progress span { display: block; height: 100%; width: 15.2%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); box-shadow: 0 0 16px rgba(214,178,94,.3); }
+.run-progress-caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--silver-dim); font: 400 11px var(--mono); }
+.run-metrics { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; margin-top: 18px; }
+.run-metric { min-width: 0; padding: 11px 12px; border: 1px solid var(--hair); border-radius: 9px; background: rgba(6,7,8,.48); }
+.run-metric span { display: block; color: var(--silver-faint); font: 500 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.run-metric b { display: block; margin-top: 4px; color: var(--silver); font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
+.run-metric small { display: block; color: var(--silver-dim); font-size: 11px; }
+.run-note { margin-top: 12px; padding: 12px 14px; border-left: 2px solid var(--gold-deep); background: var(--gold-soft); color: var(--silver-dim); font-size: 12px; line-height: 1.55; }
+.run-note b { color: var(--silver); }
+.eval-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.eval-head h3 { font-size: 15px; }
+.eval-head p { color: var(--silver-faint); font: 400 11px var(--mono); }
+.eval-list { display: flex; flex-direction: column; gap: 9px; }
+.eval-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 12px; align-items: center; font-size: 12px; }
+.eval-row span { color: var(--silver-dim); }
+.eval-row b { color: var(--silver); font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
+.eval-row i { grid-column: 1 / -1; height: 3px; border-radius: 99px; background: linear-gradient(90deg, var(--sky), var(--green)); opacity: .75; }
+.snapshot-foot { margin-top: 12px; color: var(--silver-faint); font: 400 10px/1.5 var(--mono); }
+.chart-hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--hair); }
+.hud-item { display: flex; flex-direction: column; gap: 3px; }
+.hud-item span { font: 500 11px var(--mono); color: var(--silver-faint); letter-spacing: 0.08em; }
+.hud-item b { font: 500 18px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.chart svg { display: block; width: 100%; height: auto; cursor: crosshair; user-select: none; }
+.chart text { fill: var(--silver-faint); font: 400 11px var(--mono); pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 14px; font: 400 13px var(--mono); color: var(--silver-dim); }
+.legend i { display: inline-block; width: 18px; height: 2px; margin-right: 8px; vertical-align: middle; }
+.readout { margin-top: 12px; font: 400 13px var(--mono); color: var(--silver-dim); min-height: 22px; }
+.readout b { color: var(--gold); font-weight: 600; }
+
+/* Data */
+.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--hair); }
+.bar span { display: block; min-width: 4px; }
+.sources { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); column-gap: 32px; }
+.sources li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.sources i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+.sources small { display: block; color: var(--silver-dim); font-size: 13px; }
+.sources .n { font: 400 14px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.pledge { margin-top: 18px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 15px 18px; border: 1px solid var(--gold-deep); border-radius: 12px; background: linear-gradient(120deg, var(--gold-soft), transparent 60%); }
+.pledge .seal { font: 500 34px/1 var(--display); color: var(--gold); }
+.pledge div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+/* Roadmap */
+.road { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.road li { padding: 15px; border: 1px solid var(--hair); border-radius: 12px; background: var(--onyx); display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.road .v { font: 500 24px/1 var(--display); }
+.road .s { font: 500 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.road p { font-size: 13px; color: var(--silver-dim); }
+.road .done .v { color: var(--silver); }
+.road .done .s { color: var(--green); }
+.road .now { border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-soft), var(--onyx)); }
+.road .now .v, .road .now .s { color: var(--gold); }
+.road .next .v { color: var(--silver-dim); }
+.road .next .s { color: var(--sky); }
+
+/* FAQ */
+.faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 48px; }
+.faq details { border-bottom: 1px solid var(--hair); padding: 13px 0; }
+.faq summary { cursor: pointer; font: 600 16px var(--body); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); }
+.faq details[open] summary::after { content: "−"; }
+.faq p { margin-top: 10px; color: var(--silver-dim); font-size: 15px; }
+
+footer { padding-block: 30px 36px; border-top: 1px solid var(--hair); color: var(--silver-dim); font-size: 13px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; }
+footer .mark svg { width: 28px; height: 28px; }
+footer .wordmark { font-size: 15px; }
+@media (max-width: 600px) {
+  section { padding-block: 42px; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding-block: 32px 42px; gap: 22px; }
+  .hero-text { gap: 15px; }
+  .hero h1 { font-size: clamp(44px, 13vw, 68px); }
+  .lede { font-size: 17px; }
+  .facts { gap: 12px 20px; }
+  .fact b { font-size: 24px; }
+  .chart { padding: 12px; }
+  .chart-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .hud-item b { font-size: 15px; overflow-wrap: anywhere; }
+  .readout { font-size: 11px; }
+  .card { padding: 17px; }
+  .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin-right: -22px; padding: 0 22px 8px 0; }
+  .gallery .card { flex: 0 0 min(86vw, 360px); scroll-snap-align: start; }
+  .gallery-hint { display: block; margin-top: 8px; color: var(--silver-faint); font: 400 11px var(--mono); }
+  .road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .road li { padding: 12px; }
+  .road p { font-size: 12px; }
+  .summary-detail { font-size: 11px; }
+  .run-dashboard { grid-template-columns: minmax(0,1fr); }
+  .run-panel { padding: 15px; }
+  .run-metric b { font-size: 18px; }
+  .fold>summary { padding: 14px; gap: 8px; }
+  .fold-inner { padding: 0 14px 14px; }
+  .play-top { padding: 13px 15px; }
+  .gallery { scrollbar-width: thin; }
+}
+@media (min-width: 601px) and (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; } .road { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+@media (max-width: 420px) { nav .wordmark { font-size: 16px; letter-spacing: 0.1em; } }
+
+/* V6 additions: the learning scrubber is the one bold element; everything else stays quiet. */
+.grow { border: 1px solid var(--gold-deep); border-radius: 16px; background: linear-gradient(180deg, rgba(214,178,94,.06), var(--onyx) 40%); padding: 22px; }
+.grow-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; }
+.grow-step { font: 500 clamp(40px, 7vw, 76px)/1 var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.grow-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.grow-meta b { font: 500 22px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.grow-meta span { color: var(--silver-dim); font-size: 13px; }
+.grow-controls { display: flex; align-items: center; gap: 14px; margin: 18px 0 6px; }
+.grow-controls input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; cursor: pointer; }
+.grow-controls input[type=range]:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 4px; }
+.grow-play { flex: none; }
+.grow-scale { display: flex; justify-content: space-between; color: var(--silver-faint); font: 400 11px var(--mono); margin-bottom: 18px; }
+.grow-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 760px) { .grow-panes { grid-template-columns: minmax(0, 1fr); } .grow-meta { align-items: flex-start; text-align: left; } }
+.pane h3 { font-size: 14px; color: var(--silver-dim); margin-bottom: 8px; font-weight: 500; }
+.pane h3 code { color: var(--gold); font: 500 13px var(--mono); }
+.pane .codebox { min-height: 172px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.grow-note { margin-top: 14px; color: var(--silver-dim); font-size: 14px; }
+.grow-note b { color: var(--silver); font-weight: 600; }
+
+.cmp table { font-size: 13px; }
+.cmp td, .cmp th { padding-block: 11px; }
+.cmp td.r { font-family: var(--mono); color: var(--silver-dim); }
+.cmp td.best { color: var(--gold); font-weight: 600; }
+.cmp td.best::after { content: "●"; font-size: 7px; margin-left: 5px; vertical-align: 2px; }
+.cmp tr.zx td { color: var(--silver); }
+.cmp tr.zx td:first-child { color: var(--gold); font-weight: 600; }
+.cmp tr.zx { background: var(--gold-soft); }
+.cmp td:first-child { padding-left: 8px; }
+.cmp small { display: block; color: var(--silver-faint); font: 400 11px var(--body); }
+.caveats { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 32px; }
+.caveats p { font-size: 14px; color: var(--silver-dim); }
+.caveats b { color: var(--silver); }
+
+.lb { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lb li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.lb .sc { font: 500 30px/1 var(--display); color: var(--silver); font-variant-numeric: lining-nums tabular-nums; grid-row: span 2; }
+.lb .bar1 { height: 6px; border-radius: 99px; background: var(--hair); overflow: hidden; }
+.lb .bar1 i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); border-radius: inherit; }
+.lb p { font-size: 14px; color: var(--silver-dim); max-width: none; }
+.lb li.best .sc { color: var(--gold); }
+.lb li.pending .sc { color: var(--silver-faint); font-size: 22px; }
+
+.eval-row i.ghost { background: var(--silver-faint); opacity: .35; }
+.eval-row .bars { grid-column: 1 / -1; display: grid; gap: 3px; }
+.eval-row .bars i { grid-column: auto; }
+.road { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) { .road { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Makeover: the hero is ZYRNEXA's own output. One orchestrated moment, everything else quiet. */
+.hero2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 54px 70px; align-items: center; gap: 56px; }
+.hero2 h1 { font-size: clamp(42px, 5.4vw, 76px); line-height: 1.02; max-width: 13ch; }
+.hero2 .lede { max-width: 46ch; }
+.stage { margin: 0; display: flex; flex-direction: column; border: 1px solid var(--hair); border-radius: 16px; overflow: hidden;
+  background: radial-gradient(40rem 20rem at 80% 0%, rgba(214,178,94,.08), transparent 70%), linear-gradient(180deg, var(--onyx-2), var(--black));
+  box-shadow: 0 40px 90px -50px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.04); min-width: 0; }
+.stage-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--hair); }
+.stage-top span { color: var(--silver-dim); font-size: 13px; }
+.stage-top .stage-step { color: var(--gold); white-space: nowrap; font: 500 clamp(30px, 4vw, 44px)/1 var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.stage-code { flex: 1; margin: 0; padding: 22px; min-height: 300px; font: 400 15px/1.65 var(--mono); font-variant-ligatures: none; color: var(--silver); white-space: pre-wrap; overflow-wrap: anywhere; }
+.stage-code .prompt { color: var(--gold); }
+#sOut { transition: opacity .18s ease; }
+#sOut.swap { opacity: 0; }
+.stage-foot { padding: 14px 22px 18px; border-top: 1px solid var(--hair); display: flex; flex-direction: column; gap: 12px; }
+.ticks { display: flex; gap: 3px; }
+.ticks i { flex: 1; height: 4px; border-radius: 2px; background: var(--hair); transition: background .2s ease; }
+.ticks i.on { background: var(--gold-deep); }
+.ticks i.cur { background: var(--gold); box-shadow: 0 0 10px rgba(214,178,94,.5); }
+.stage-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--silver-dim); font-size: 13px; }
+.stage-meta b { color: var(--silver); font: 500 14px var(--mono); }
+.linkbtn { background: none; border: 0; padding: 6px 0; color: var(--gold); font: 500 13px var(--body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.proof-stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 22px; }
+.proof-stat b { font: 500 clamp(56px, 9vw, 104px)/.9 var(--display); color: var(--gold); font-variant-numeric: lining-nums; }
+.proof-stat span { font-size: 18px; color: var(--silver-dim); max-width: 30ch; }
+.build-play { margin-bottom: 28px; }
+@media (max-width: 600px) { .stage-top .stage-step { font-size: 26px; } .stage-top { padding: 14px 16px; } .stage-code { padding: 16px; } .stage-foot { padding: 12px 16px 14px; } }
+@media (max-width: 900px) { .hero2 { grid-template-columns: minmax(0, 1fr); } .stage-code { min-height: 240px; font-size: 14px; } }
+section.tight { padding-top: 10px; }
+section.tight::before { display: none; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="zx-gold" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="110" y2="110"><stop offset="0" stop-color="#f3dc9b"/><stop offset="0.5" stop-color="#d6b25e"/><stop offset="1" stop-color="#a8873a"/></linearGradient>
+    <linearGradient id="zx-silver" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="116"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8e959f"/></linearGradient>
+    <symbol id="emblem" viewBox="0 0 120 120">
+      <path d="M60 4 L112 32 V88 L60 116 L8 88 V32 Z" fill="none" stroke="url(#zx-silver)" stroke-width="2.2"/>
+      <circle cx="60" cy="60" r="40" fill="none" stroke="url(#zx-gold)" stroke-width="2"/>
+      <g stroke="#d6b25e" stroke-width="2.5" stroke-linecap="round">
+        <line x1="60" y1="17" x2="60" y2="23"/><line x1="90.4" y1="29.6" x2="86.2" y2="33.8"/><line x1="103" y1="60" x2="97" y2="60"/><line x1="90.4" y1="90.4" x2="86.2" y2="86.2"/>
+        <line x1="60" y1="103" x2="60" y2="97"/><line x1="29.6" y1="90.4" x2="33.8" y2="86.2"/><line x1="17" y1="60" x2="23" y2="60"/><line x1="29.6" y1="29.6" x2="33.8" y2="33.8"/>
+      </g>
+      <text x="60" y="76" text-anchor="middle" font-family="'Bodoni Moda', Didot, Georgia, serif" font-size="46" font-weight="500" fill="url(#zx-silver)">Z</text>
+    </symbol>
+  </defs>
+</svg>
+<nav>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="ZYRNEXA home"><svg aria-hidden="true"><use href="#emblem"/></svg><span class="wordmark">ZYRN<em>EX</em>A</span></a>
+    <ul>
+      <li><a href="#compare">Proof</a></li>
+      <li><a href="#learning">Learning</a></li>
+      <li><a href="#kaggle">Kaggle</a></li>
+      <li><a href="#research">Run</a></li>
+      <li><a href="#build">Build</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="top">
+  <div class="wrap hero hero2">
+    <div class="hero-text">
+      <div class="lockup">
+        <img class="mascot" src="nexling.svg" alt="Nexling, ZYRNEXA's mascot">
+        <div><div class="wordmark">ZYRN<em>EX</em>A</div><div class="est">EST. 2026 · MODEL V6</div></div>
+      </div>
+      <span class="status"><i></i>V6-125M training · step 29,000</span>
+      <h1 class="silver-text">A language model grown from random weights.</h1>
+      <p class="lede">Built alone, on free GPUs, for code and defensive security. Every weight started as a random number, and every word it learned from was written by a person.</p>
+      <div class="hero-actions"><a class="action primary" href="#learning">Watch it learn</a><a class="action" href="#compare">See how it compares</a></div>
+      <div class="facts">
+        <div class="fact"><b>109.5M</b><span>parameters</span></div>
+        <div class="fact"><b>2.68B</b><span>tokens of human text</span></div>
+        <div class="fact"><b>$0</b><span>compute bill</span></div>
+      </div>
+    </div>
+    <figure class="stage" aria-label="ZYRNEXA's raw answers to the prompt def read_file(path), from training step 1,000 to 26,000">
+      <div class="stage-top"><span>Raw output, unedited</span><span class="stage-step" id="sStep">Step 1,000</span></div>
+      <pre class="stage-code"><span class="prompt">def read_file(path):</span><span id="sOut"></span></pre>
+      <div class="stage-foot">
+        <div class="ticks" id="sTicks" aria-hidden="true"></div>
+        <div class="stage-meta"><span>Validation loss <b id="sVal">4.488</b></span><button type="button" class="linkbtn" id="sReplay">Replay</button></div>
+      </div>
+    </figure>
+  </div>
+
+  <section id="compare">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Compare</span>
+        <h2>Measured against five public models its size.</h2>
+        <p class="dim">Bits per byte on identical held-out passages, so different tokenizers are compared fairly. Lower is better. A dot marks the best model in each column. ZYRNEXA at step 25,000.</p>
+      </div>
+      <div class="proof-stat"><b>8 of 11</b><span>text types where ZYRNEXA predicts better than GPT-2.</span></div>
+      <div class="tbl cmp"><table>
+        <thead><tr><th>Model</th><th class="r">Python</th><th class="r">JS</th><th class="r">TS</th><th class="r">C</th><th class="r">SQL</th><th class="r">Shell</th><th class="r">CVE</th><th class="r">CWE</th><th class="r">OWASP</th><th class="r">SE security</th><th class="r">Wikipedia</th></tr></thead>
+        <tbody id="cmpBody"></tbody>
+      </table></div>
+      <div class="caveats">
+        <p><b>Where it leads.</b> Best of six on TypeScript, SQL, shell, CVE reports and CWE entries, and ahead of GPT-2 in 8 of 11 columns.</p>
+        <p><b>Where it trails.</b> General English and security discussion, and Python against the two models trained mostly on code.</p>
+        <p><b>Read with care.</b> The passages come from ZYRNEXA's own held-out split, the kind of text it trains on. The other models saw 300–600B tokens; ZYRNEXA had seen about 0.8B.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="learning">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Learning</span>
+        <h2>Same prompts, every checkpoint.</h2>
+        <p class="dim">At each evaluation the model continues the same two prompts. Drag through the run to read what it wrote, unedited, from the first thousand steps to now.</p>
+      </div>
+      <div class="grow">
+        <div class="grow-top">
+          <div class="grow-step gold-text" id="gStep">Step 1,000</div>
+          <div class="grow-meta"><b id="gVal">4.488</b><span>mean validation loss (lower is better)</span></div>
+        </div>
+        <div class="grow-controls">
+          <button type="button" class="action grow-play" id="gPlay" aria-pressed="false">Play</button>
+          <input type="range" id="gRange" min="0" max="0" value="0" step="1" aria-label="Checkpoint">
+        </div>
+        <div class="grow-scale"><span>Step 1,000</span><span id="gEnd">Step 26,000</span></div>
+        <div class="grow-panes">
+          <div class="pane"><h3>Prompt <code>The internet is</code></h3><div class="codebox" id="gEn" aria-live="polite"></div></div>
+          <div class="pane"><h3>Prompt <code>def read_file(path):</code></h3><div class="codebox" id="gPy" aria-live="polite"></div></div>
+        </div>
+        <p class="grow-note" id="gNote"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="kaggle">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Kaggle</span>
+        <h2>Name That LLM, with no borrowed model.</h2>
+        <p class="dim">The competition: read a passage and say which of 18 commercial LLMs wrote it. Most top entries run a 27-billion-parameter model. This entry uses ZYRNEXA only, fine-tuned as a classifier on a public dataset of labelled passages.</p>
+      </div>
+      <ol class="lb" id="lb"></ol>
+    </div>
+  </section>
+
+  <section id="research">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Run</span>
+        <h2>The run, as it happens.</h2>
+        <p class="dim">Trained on Kaggle's free T4 GPUs in 9–11 hour sessions that resume from the last checkpoint. Numbers are from the evaluation at step 28,000.</p>
+      </div>
+      <div class="run-dashboard">
+        <div class="run-panel">
+          <div class="run-top"><strong>ZYRNEXA V6-125M</strong><span>Session 3 · 2× Tesla T4</span></div>
+          <div class="run-progress" role="progressbar" aria-label="Training progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36.7" aria-valuetext="36.7 percent of planned steps"><span style="width:36.7%"></span></div>
+          <div class="run-progress-caption"><span>918M of 2.5B planned tokens seen</span><span>36.7% of 76,294 steps</span></div>
+          <div class="run-metrics">
+            <div class="run-metric"><span>Validation loss</span><b>2.4513</b><small>best so far · was 2.788 at step 7,000</small></div>
+            <div class="run-metric"><span>Training loss</span><b>2.2770</b><small>step 28,000</small></div>
+            <div class="run-metric"><span>Throughput</span><b>24,029</b><small>tokens per second</small></div>
+            <div class="run-metric"><span>Drop since step 7,000</span><b>−0.337</b><small>validation loss, sessions 2 and 3</small></div>
+          </div>
+          <div class="run-note"><b>How sessions work.</b> Each Kaggle session stops before its time limit, saves the weights and optimizer state, and the next session continues from the same step. The last 10% of training lowers the learning rate to zero and leans on code and security text.</div>
+        </div>
+        <div class="run-panel">
+          <div class="eval-head"><h3>Held-out text, by source</h3><p>Bits per byte at step 28,000 (bright) against step 7,000 (faint). Lower is better.</p></div>
+          <div class="eval-list" id="evalList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section id="training" class="tight">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Training</span>
+        <h2>Every evaluation, in view.</h2>
+        <p class="dim">Mean validation loss across all 26 held-out sources, measured every 1,000 steps. A uniform guess over 32,000 tokens would score ln(32000) ≈ 10.4.</p>
+      </div>
+      <details class="fold" open>
+        <summary><span>Validation curve</span><span class="summary-detail">Latest · step 28,000 · val 2.4513</span></summary>
+        <div class="fold-inner">
+      <div class="chart">
+        <div class="chart-hud">
+          <div class="hud-item"><span>STEP</span><b id="hudStep">28,000</b></div>
+          <div class="hud-item"><span>VALIDATION LOSS</span><b id="hudLoss" class="gold-text">2.4513</b></div>
+          <div class="hud-item"><span>SESSION</span><b id="hudTps">3</b></div>
+          <div class="hud-item"><span>CHANGE</span><b id="hudNote">–</b></div>
+        </div>
+        <svg id="chart" viewBox="0 0 720 300" role="img" aria-label="Validation loss of ZYRNEXA V6 from step 1,000 to 28,000, falling from 4.49 to 2.45"></svg>
+        <div class="legend">
+          <span><i style="background: var(--gold)"></i>V6-125M validation loss</span>
+          <span><i style="background: var(--silver-faint)"></i>New Kaggle session</span>
+        </div>
+        <div class="readout" id="readout">Move across the chart to read any evaluation.</div>
+      </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="build">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Architecture</span>
+        <h2>How it's built.</h2>
+        <p class="dim">Rotary position embeddings, SwiGLU, RMSNorm and document-isolated attention, written in plain PyTorch. V6 adds a 32,000-token vocabulary and fill-in-the-middle training on code.</p>
+      </div>
+      <details class="play build-play">
+      <summary class="play-top"><span>Try the V6 tokenizer · <b>32,000 tokens</b></span><span id="count">0 tokens</span></summary>
+      <div class="play-body">
+        <div class="play-main">
+          <label for="input">Type anything</label>
+          <textarea id="input" spellcheck="false">ZYRNEXA reads Python, SQL and CVE reports.</textarea>
+          <div class="examples" aria-label="Examples">
+            <button type="button" data-ex="def read_file(path):&#10;    with open(path) as f:&#10;        return f.read()">Python</button>
+            <button type="button" data-ex="SELECT name, email FROM users WHERE active = true LIMIT 10;">SQL</button>
+            <button type="button" data-ex="CVE-2024-3094: malicious code in xz allows unauthorized SSH access (CWE-506).">CVE</button>
+            <button type="button" data-ex="Maayong buntag! Kumusta ka karon?">Bisaya</button>
+            <button type="button" data-ex="Ship it 🚀 at 9:30, test it ✅">Emoji</button>
+          </div>
+          <div class="toks" id="toks" aria-live="polite"></div>
+          <div class="key">
+            <span><i style="background: var(--sky)"></i>word</span>
+            <span><i style="background: var(--gold)"></i>long learned piece</span>
+            <span><i style="background: var(--green)"></i>number</span>
+            <span><i style="background: var(--orange)"></i>symbol</span>
+            <span><i style="background: var(--silver-faint)"></i>space</span>
+          </div>
+        </div>
+        <aside class="inspect" aria-live="polite">
+          <div class="big" id="inBig">·</div>
+          <dl>
+            <dt>Token id</dt><dd id="inId">–</dd>
+            <dt>Kind</dt><dd id="inKind">–</dd>
+            <dt>Bytes</dt><dd id="inBytes">–</dd>
+            <dt>Position</dt><dd id="inPos">–</dd>
+          </dl>
+          <p class="hint" id="inHint">Select any token to inspect it.</p>
+        </aside>
+      </div>
+    </details>
+      <details class="fold">
+        <summary><span>Model specs and history</span><span class="summary-detail">109.5M · 12 layers · 1,024 context</span></summary>
+        <div class="fold-inner">
+      <div class="split">
+        <div class="stack" aria-label="Architecture layout">
+          <div class="layer"><b>Token IDs</b><span>Byte-level BPE, 32,000 tokens incl. FIM and chat markers</span></div>
+          <div class="arrow">↓</div>
+          <div class="layer"><b>Embeddings + RoPE</b><span>Rotary positions, 1,024-token context</span></div>
+          <div class="arrow">↓</div>
+          <div class="layer block">
+            <div class="row"><b>Transformer block</b><span class="x">× 12</span></div>
+            <div class="parts">
+              <div><b>Attention</b>12 heads, causal, never crosses document boundaries</div>
+              <div><b>SwiGLU MLP</b>768 → 2,048 → 768, RMSNorm</div>
+            </div>
+          </div>
+          <div class="arrow">↓</div>
+          <div class="layer"><b>Output head</b><span>Tied with the input embeddings</span></div>
+          <div class="arrow">↓</div>
+          <div class="layer"><b>Next-token logits</b><span>Cross-entropy over the vocabulary</span></div>
+        </div>
+        <div>
+          <div class="tbl"><table>
+            <thead><tr><th>Model</th><th class="r">Params</th><th class="r">Tokens</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr class="done"><td>V3</td><td class="r">1.85M</td><td class="r">small</td><td>Proved the pipeline</td></tr>
+              <tr class="done"><td>V4-XL</td><td class="r">29.3M</td><td class="r">300M</td><td>Val 2.80, chat tune</td></tr>
+              <tr class="done"><td>V5-125M</td><td class="r">91.1M</td><td class="r">94M</td><td>Overfit: too little data</td></tr>
+              <tr class="now"><td>V6-125M</td><td class="r">109.5M</td><td class="r">2.68B</td><td>Training</td></tr>
+              <tr class="next"><td>~1B</td><td class="r">~1B</td><td class="r">~20B</td><td>Needs TPU time</td></tr>
+            </tbody>
+          </table></div>
+          <div class="notes">
+            <div class="note"><h3>Why V5 stopped</h3><p>V5 saw 94M tokens about ten times over and began memorising. V6 was rebuilt around data first: 28× more text, each source seen about once.</p></div>
+            <div class="note"><h3>Fill-in-the-middle</h3><p>Half of all code windows are trained as prefix, suffix, then middle, so the model learns to complete code inside a file, not only at the end.</p></div>
+            <div class="note"><h3>Resumable by design</h3><p>Every save holds the weights, optimizer, scaler and sampler state, and a test checks that a stopped-and-resumed run matches an uninterrupted one bit for bit.</p></div>
+          </div>
+        </div>
+      </div>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section id="data">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Data</span>
+        <h2>Written by people, openly licensed.</h2>
+        <p class="dim">2.68 billion tokens from 26 sources: permissively licensed code in seven languages, security references from MITRE, OWASP and NVD, RFCs and official docs, Stack Exchange and Wikipedia.</p>
+      </div>
+      <div class="bar" id="bar" role="img" aria-label="Share of tokens by group"></div>
+      <details class="fold source-fold">
+        <summary><span>All 26 sources</span><span class="summary-detail">2,678M tokens</span></summary>
+        <div class="fold-inner"><ul class="sources" id="sources"></ul></div>
+      </details>
+      <div class="pledge"><span class="seal">§</span><div><h3>Human-written pretraining text</h3><p class="dim">No AI-generated text is used to pretrain ZYRNEXA. The Kaggle classifier is the one exception, and it is kept separate: identifying LLM writing needs LLM writing to learn from.</p></div></div>
+      <details class="fold roadmap-fold" id="roadmap">
+        <summary><span>Roadmap</span><span class="summary-detail">V6 training · then ~1B</span></summary>
+        <div class="fold-inner"><ol class="road">
+        <li class="done"><span class="s">Done</span><span class="v">V1–V3</span><p>First tokenizers and small models. Showed that data, not code, was the limit.</p></li>
+        <li class="done"><span class="s">Done</span><span class="v">V4</span><p>29.3M parameters on 300M tokens, val 2.80, plus a chat tune on 15,869 human conversations.</p></li>
+        <li class="done"><span class="s">Done</span><span class="v">V5</span><p>First 125M model. Overfit on 94M tokens, which led to the V6 data rebuild.</p></li>
+        <li class="now"><span class="s">Training</span><span class="v">V6</span><p>109.5M parameters, 2.68B tokens, 32k vocabulary, fill-in-the-middle. Then a chat tune on human-written data.</p></li>
+        <li class="next"><span class="s">Next</span><span class="v">~1B</span><p>About 20B tokens of code and security text, if TPU Research Cloud time is granted.</p></li>
+        </ol></div>
+      </details>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="head">
+        <span class="label">Questions</span>
+        <h2>Plainly answered.</h2>
+      </div>
+      <div class="faq">
+        <details><summary>Is ZYRNEXA built on another company's model?</summary><p>No. Every weight starts as a random number. No Llama, Qwen, Mistral, GPT or other pretrained checkpoint is used, in pretraining or in the Kaggle entry.</p></details>
+        <details><summary>Can I chat with it?</summary><p>Not yet. V6 is a base model: it continues text rather than answering questions. A chat version comes after pretraining, tuned on human-written conversations.</p></details>
+        <details><summary>How good is it right now?</summary><p>It writes valid Python and fluent English, and it beats GPT-2 on most code and security text. Its facts are often invented, as the samples above show, and that is normal for a model this size at this stage.</p></details>
+        <details><summary>What does it cost to train?</summary><p>Nothing. It trains on Kaggle's free weekly GPU allowance, about 30 hours a week, which is why each run is split into sessions.</p></details>
+        <details><summary>Why bits per byte?</summary><p>Models with different tokenizers can't be compared by loss per token. Bits per byte measures how well a model predicts the same text, whatever its tokenizer.</p></details>
+        <details><summary>Who is building ZYRNEXA?</summary><p>Prince AJ Cuyos, a BSIT student in the Philippines, working alone with AI coding assistants as pair programmers.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="Back to top"><svg aria-hidden="true"><use href="#emblem"/></svg><span class="wordmark">ZYRN<em>EX</em>A</span></a>
+    <span>A project by <a href="https://prince-aj-cuyos.princeajycuyos28.workers.dev/">Prince AJ Cuyos</a>. Openly licensed data, from-scratch weights.</span>
+  </div>
+</footer>
+
+<script src="tokenizer.js"></script>
+<script src="v6data.js"></script>
+<script>
+(function () {
+  "use strict";
+  const css = getComputedStyle(document.documentElement);
+  const C = name => css.getPropertyValue(name).trim();
+  const fmt = n => n.toLocaleString("en-US");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const D = window.ZX_V6;
+
+  // ---------- Tokenizer playground ----------
+  const input = document.getElementById("input");
+  const toksEl = document.getElementById("toks");
+  const countEl = document.getElementById("count");
+  const inBig = document.getElementById("inBig"), inId = document.getElementById("inId"),
+        inKind = document.getElementById("inKind"), inBytes = document.getElementById("inBytes"),
+        inPos = document.getElementById("inPos"), inHint = document.getElementById("inHint");
+  const enc = new TextEncoder();
+  let tok = null;
+
+  function kindOf(piece) {
+    const core = piece.trim();
+    if (!core) return ["space", "--silver-faint"];
+    if (core.length >= 4 && /^[\p{L}_]+$/u.test(core)) return ["long learned piece", "--gold"];
+    if (/^\p{Nd}+$/u.test(core)) return ["number", "--green"];
+    if (/^[\p{L}\p{M}_]+$/u.test(core)) return ["word", "--sky"];
+    return ["symbol", "--orange"];
+  }
+  const visible = s => s.replace(/ /g, "·").replace(/\n/g, "↵").replace(/\t/g, "→");
+
+  function select(btn) {
+    toksEl.querySelectorAll(".t.sel").forEach(b => b.classList.remove("sel"));
+    btn.classList.add("sel");
+    const id = +btn.dataset.id, piece = tok.tokenText(id);
+    inBig.textContent = visible(piece) || "·";
+    inId.textContent = id;
+    inKind.textContent = btn.dataset.kind;
+    inBytes.textContent = Array.from(enc.encode(piece), b => b.toString(16).padStart(2, "0")).join(" ") || "–";
+    inPos.textContent = (+btn.dataset.pos + 1) + " of " + toksEl.children.length;
+    inHint.textContent = id >= tok.firstMergeId ? "Learned by merging smaller pieces during training." : "A single raw byte, one of the 256 starting tokens.";
+  }
+
+  function render(text) {
+    if (!tok) return;
+    const ids = tok.encode(text);
+    countEl.textContent = fmt(text.length) + " characters · " + fmt(ids.length) + " tokens";
+    const frag = document.createDocumentFragment();
+    ids.slice(0, 400).forEach((id, i) => {
+      const piece = tok.tokenText(id);
+      const [kind, color] = kindOf(piece);
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "t";
+      b.dataset.id = id; b.dataset.pos = i; b.dataset.kind = kind;
+      b.style.setProperty("--c", C(color));
+      b.style.animationDelay = Math.min(i * 16, 560) + "ms";
+      b.setAttribute("aria-label", "Token " + (i + 1) + ": " + JSON.stringify(piece) + ", id " + id);
+      const s = document.createElement("span"); s.textContent = visible(piece);
+      const n = document.createElement("small"); n.textContent = id;
+      b.append(s, n);
+      frag.appendChild(b);
+    });
+    toksEl.replaceChildren(frag);
+    if (toksEl.firstElementChild) select(toksEl.firstElementChild);
+    else { inBig.textContent = "·"; inId.textContent = inKind.textContent = inBytes.textContent = inPos.textContent = "–"; inHint.textContent = "Type something to see its tokens."; }
+  }
+
+  toksEl.addEventListener("click", e => { const b = e.target.closest(".t"); if (b) select(b); });
+  const fit = () => { input.style.height = "auto"; input.style.height = (input.scrollHeight + 2) + "px"; };
+  input.addEventListener("input", () => { fit(); render(input.value); });
+  document.querySelectorAll("[data-ex]").forEach(b => b.addEventListener("click", () => { input.value = b.dataset.ex; fit(); render(input.value); }));
+  window.addEventListener("resize", fit);
+  fit();
+  fetch("tokenizer.json")
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { tok = ZyrnexaTokenizer.create(d.merges, d.byte_offset); render(input.value); })
+    .catch(() => { inHint.textContent = "The tokenizer didn't load. Refresh the page to try again."; countEl.textContent = "offline"; });
+
+
+  // ---------- Hero stage: one orchestrated play-through of real checkpoints ----------
+  (function () {
+    const want = [1000, 3000, 5000, 7000, 10000, 13000, 16000, 19000, 22000, 24000, 26000];
+    const pts = D.samples.filter(p => want.includes(p.s));
+    const out = document.getElementById("sOut"), stepEl = document.getElementById("sStep"), valEl = document.getElementById("sVal"),
+          ticks = document.getElementById("sTicks"), replay = document.getElementById("sReplay");
+    pts.forEach(() => ticks.appendChild(document.createElement("i")));
+    const body = t => t.replace(/^def read_file\(path\):/, "");
+    function show(i) {
+      const p = pts[i];
+      stepEl.textContent = "Step " + fmt(p.s);
+      valEl.textContent = p.val.toFixed(3);
+      out.textContent = body(p.py);
+      [...ticks.children].forEach((t, j) => { t.className = j < i ? "on" : j === i ? "cur" : ""; });
+    }
+    let timer = null;
+    function play() {
+      clearTimeout(timer);
+      let i = 0;
+      const step = () => {
+        out.classList.add("swap");
+        setTimeout(() => { show(i); out.classList.remove("swap"); i++; if (i < pts.length) timer = setTimeout(step, i === 1 ? 1200 : 640); }, 180);
+      };
+      step();
+    }
+    replay.addEventListener("click", play);
+    if (reduceMotion) show(pts.length - 1);
+    else { show(0); setTimeout(play, 900); }
+  })();
+
+  // ---------- Learning scrubber ----------
+  const S = D.samples;
+  const gRange = document.getElementById("gRange"), gStep = document.getElementById("gStep"), gVal = document.getElementById("gVal"),
+        gEn = document.getElementById("gEn"), gPy = document.getElementById("gPy"), gNote = document.getElementById("gNote"),
+        gPlay = document.getElementById("gPlay"), gEnd = document.getElementById("gEnd");
+  const notes = {
+    1000: "Grammar-shaped noise. It knows English has words and Python has indentation, not much more.",
+    3000: "Sentences hold together, though the facts are invented: a city in 'Bethington'.",
+    7000: "End of session 1. The Python opens a file for writing, then tries to read it.",
+    13000: "It has met the NVD feed: this sentence turns into a CVE description with a CWE and CVSS score.",
+    19000: "The function now returns json.load(f) and handles IOError.",
+    20000: "Fluent and confident, but the fact is made up. Facts arrive much later than fluency.",
+    23000: "First fully correct function: with open, try/finally, return.",
+    24000: "Real logic appears: skip empty files unless they are a package __init__.",
+    26000: "Docstring, explicit UTF-8, context manager, correct return. Careful-developer Python."
+  };
+  gRange.max = S.length - 1;
+  gEnd.textContent = "Step " + fmt(S[S.length - 1].s);
+  function show(i) {
+    const p = S[i];
+    gStep.textContent = "Step " + fmt(p.s);
+    gVal.textContent = p.val.toFixed(3);
+    gEn.textContent = p.en;
+    gPy.textContent = p.py;
+    gNote.innerHTML = notes[p.s] ? "<b>Step " + fmt(p.s) + ".</b> " + notes[p.s] : "Text is truncated where the training log stopped recording it.";
+    gRange.setAttribute("aria-valuetext", "Step " + fmt(p.s) + ", validation loss " + p.val.toFixed(3));
+  }
+  gRange.addEventListener("input", () => { stop(); show(+gRange.value); });
+  let timer = null;
+  function stop() { if (timer) { clearInterval(timer); timer = null; } gPlay.textContent = "Play"; gPlay.setAttribute("aria-pressed", "false"); }
+  gPlay.addEventListener("click", () => {
+    if (timer) { stop(); return; }
+    if (+gRange.value >= S.length - 1) gRange.value = 0;
+    show(+gRange.value);
+    gPlay.textContent = "Pause"; gPlay.setAttribute("aria-pressed", "true");
+    timer = setInterval(() => {
+      const n = +gRange.value + 1;
+      if (n >= S.length) { stop(); return; }
+      gRange.value = n; show(n);
+    }, reduceMotion ? 2600 : 1400);
+  });
+  show(0);
+
+  // ---------- Per-source bars ----------
+  const pick = [["code_typescript", "TypeScript code"], ["code_javascript", "JavaScript code"], ["code_python", "Python code"], ["code_go", "Go code"],
+                ["rfc_all", "RFCs"], ["nvd_cve", "NVD CVE reports"], ["mitre_cwe", "MITRE CWE"], ["owasp", "OWASP"], ["enwiki", "English Wikipedia"]];
+  const evalList = document.getElementById("evalList");
+  pick.forEach(([k, name]) => {
+    const now = D.bpb28[k], then = D.bpb7[k];
+    const row = document.createElement("div"); row.className = "eval-row";
+    const a = document.createElement("span"); a.textContent = name;
+    const b = document.createElement("b"); b.textContent = now.toFixed(3) + (then ? "  (" + then.toFixed(3) + ")" : "");
+    const bars = document.createElement("div"); bars.className = "bars";
+    const i1 = document.createElement("i"); i1.style.width = (now / 1.5 * 100).toFixed(1) + "%";
+    const i0 = document.createElement("i"); i0.className = "ghost"; i0.style.width = ((then || now) / 1.5 * 100).toFixed(1) + "%";
+    bars.append(i1, i0);
+    row.append(a, b, bars);
+    evalList.appendChild(row);
+  });
+
+  // ---------- Comparison table ----------
+  const cols = ["Python", "JS", "TS", "C", "SQL", "Shell", "CVE", "CWE", "OWASP", "SE security", "Wikipedia"];
+  const models = [
+    ["ZYRNEXA V6", "125M · step 25k · ~0.8B tokens", [.831, .722, .693, .766, .659, .994, 1.245, .875, 1.128, 1.196, 1.173], true],
+    ["GPT-2", "124M · OpenAI", [1.488, 1.737, 1.429, 1.599, 1.499, 1.683, 1.664, 1.311, 1.091, 1.164, 1.132]],
+    ["GPT-Neo", "125M · EleutherAI", [.825, .690, .695, .660, .744, .996, 1.493, .996, .977, 1.130, 1.014]],
+    ["OPT", "125M · Meta", [1.419, 1.229, 1.258, 1.232, 1.221, 1.512, 1.678, 1.126, 1.131, 1.190, 1.024]],
+    ["CodeParrot-small", "111M · code only", [.664, .897, .998, .790, .825, 1.032, 1.599, 1.133, 1.271, 1.376, 1.756]],
+    ["SmolLM", "135M · Hugging Face", [.674, .786, .831, .800, .811, 1.054, 1.503, .954, .878, 1.081, .996]]
+  ];
+  const best = cols.map((_, j) => Math.min(...models.map(m => m[2][j])));
+  const body = document.getElementById("cmpBody");
+  models.forEach(([name, sub, v, zx]) => {
+    const tr = document.createElement("tr"); if (zx) tr.className = "zx";
+    const td0 = document.createElement("td"); td0.textContent = name;
+    const sm = document.createElement("small"); sm.textContent = sub; td0.appendChild(sm);
+    tr.appendChild(td0);
+    v.forEach((x, j) => {
+      const td = document.createElement("td"); td.className = "r" + (x === best[j] ? " best" : "");
+      td.textContent = x.toFixed(3);
+      td.setAttribute("aria-label", cols[j] + " " + x.toFixed(3) + (x === best[j] ? ", best" : ""));
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  });
+
+  // ---------- Kaggle progression ----------
+  const lb = [
+    [0.307, "Classic text features (word and character n-grams), before ZYRNEXA was involved."],
+    [0.352, "Adds frozen ZYRNEXA: how surprised the model is by each passage, plus its hidden states."],
+    [0.481, "ZYRNEXA fine-tuned as a classifier on 231,000 public, labelled passages."],
+    [0.486, "Two fine-tuned ZYRNEXA runs blended with style features."],
+    [0.514, "A newer ZYRNEXA fine-tune, a style model trained on the public passages, and balanced predictions. Current best."]
+  ];
+  const lbEl = document.getElementById("lb");
+  lb.forEach(([sc, text], i) => {
+    const li = document.createElement("li");
+    if (sc === 0.514) li.className = "best";
+    if (sc === null) li.className = "pending";
+    const s = document.createElement("span"); s.className = "sc"; s.textContent = sc === null ? "next" : sc.toFixed(3);
+    const bar = document.createElement("div"); bar.className = "bar1";
+    const fill = document.createElement("i"); fill.style.width = (sc * 100).toFixed(1) + "%";
+    if (sc === null) fill.style.opacity = ".35";
+    bar.appendChild(fill);
+    const p = document.createElement("p"); p.textContent = text;
+    li.append(s, bar, p);
+    lbEl.appendChild(li);
+  });
+
+  // ---------- Validation chart ----------
+  const ev = D.evals.map(([s, v]) => ({ s, v }));
+  const sessionStarts = [7000, 25000];
+  const svg = document.getElementById("chart"), readout = document.getElementById("readout");
+  const hudStep = document.getElementById("hudStep"), hudLoss = document.getElementById("hudLoss"),
+        hudSess = document.getElementById("hudTps"), hudNote = document.getElementById("hudNote");
+  const L = 48, R = 690, T = 20, B = 250, maxS = 30000, lo = 2.2, hi = 4.7;
+  const x = s => L + (s / maxS) * (R - L);
+  const y = v => B - ((v - lo) / (hi - lo)) * (B - T);
+  const NS = "http://www.w3.org/2000/svg";
+  const add = (tag, a, txt, parent) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in a) e.setAttribute(k, a[k]);
+    if (txt != null) e.textContent = txt;
+    (parent || svg).appendChild(e);
+    return e;
+  };
+  const defs = add("defs", {});
+  const grad = add("linearGradient", { id: "gfill", x1: "0", y1: "0", x2: "0", y2: "1" }, null, defs);
+  add("stop", { offset: "0", "stop-color": C("--gold"), "stop-opacity": "0.26" }, null, grad);
+  add("stop", { offset: "1", "stop-color": C("--gold"), "stop-opacity": "0" }, null, grad);
+  for (const v of [2.5, 3, 3.5, 4, 4.5]) {
+    add("line", { x1: L, x2: R, y1: y(v), y2: y(v), stroke: C("--hair"), "stroke-dasharray": "2 2" });
+    add("text", { x: L - 10, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(1));
+  }
+  for (const s of [0, 5000, 10000, 15000, 20000, 25000, 30000]) add("text", { x: x(s), y: B + 20, "text-anchor": "middle" }, s === 0 ? "0" : (s / 1000) + "k");
+  sessionStarts.forEach((s, i) => {
+    add("line", { x1: x(s), x2: x(s), y1: T, y2: B, stroke: C("--silver-faint"), "stroke-dasharray": "3 4" });
+    add("text", { x: x(s) + 6, y: T + 12 }, "session " + (i + 2));
+  });
+  const d = ev.map((p, i) => (i ? "L" : "M") + x(p.s).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
+  add("path", { d: d + " L" + x(ev[ev.length - 1].s) + " " + B + " L" + x(ev[0].s) + " " + B + " Z", fill: "url(#gfill)" });
+  add("path", { d, fill: "none", stroke: C("--gold"), "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" });
+  ev.forEach(p => add("circle", { cx: x(p.s), cy: y(p.v), r: 2.6, fill: C("--gold") }));
+  const guide = add("line", { y1: T, y2: B, stroke: C("--gold"), "stroke-width": 1.2, "stroke-dasharray": "3 3", opacity: "0.8" });
+  const dot = add("circle", { r: 5, fill: C("--gold"), stroke: C("--onyx"), "stroke-width": 1.5 });
+  function hud(i) {
+    const p = ev[i], prev = ev[i - 1];
+    hudStep.textContent = fmt(p.s);
+    hudLoss.textContent = p.v.toFixed(4);
+    hudSess.textContent = p.s <= 7000 ? "1" : p.s <= 25000 ? "2" : "3";
+    hudNote.textContent = prev ? (p.v - prev.v >= 0 ? "+" : "−") + Math.abs(p.v - prev.v).toFixed(4) : "first eval";
+    readout.innerHTML = "Step <b>" + fmt(p.s) + "</b>: validation loss <b>" + p.v.toFixed(4) + "</b>" + (prev ? ", " + (p.v < prev.v ? "lower" : "higher") + " than step " + fmt(prev.s) : "");
+    guide.setAttribute("x1", x(p.s)); guide.setAttribute("x2", x(p.s));
+    dot.setAttribute("cx", x(p.s)); dot.setAttribute("cy", y(p.v));
+  }
+  hud(ev.length - 1);
+  const hit = add("rect", { x: L - 10, y: T - 10, width: R - L + 20, height: B - T + 40, fill: "transparent" });
+  function scrub(clientX) {
+    const r = svg.getBoundingClientRect();
+    const s = ((Math.max(L, Math.min(R, (clientX - r.left) / r.width * 720)) - L) / (R - L)) * maxS;
+    let bi = 0;
+    ev.forEach((p, i) => { if (Math.abs(p.s - s) < Math.abs(ev[bi].s - s)) bi = i; });
+    hud(bi);
+  }
+  hit.addEventListener("mousemove", e => scrub(e.clientX));
+  hit.addEventListener("touchmove", e => { if (e.touches.length) { scrub(e.touches[0].clientX); e.preventDefault(); } }, { passive: false });
+
+  // ---------- Data sources ----------
+  const groups = [
+    ["Code", "Python, JavaScript, TypeScript, C, Go, SQL, shell · permissive licenses", "--gold", [["Python", 635.58], ["JavaScript", 217.87], ["C", 182.23], ["Go", 160.06], ["TypeScript", 131.08], ["SQL", 96.07], ["Shell", 78.84]]],
+    ["Wikipedia", "English and Simple English · CC BY-SA", "--sky", [["English Wikipedia", 712.85], ["Simple English Wikipedia", 68.11]]],
+    ["Stack Exchange", "Server Fault, Unix, DBA, Security · CC BY-SA", "--green", [["Server Fault", 88.09], ["Unix & Linux", 80.91], ["Database Administrators", 42.60], ["Information Security", 30.02]]],
+    ["Docs and RFCs", "IETF RFCs, Python, CPython, Node.js, PostgreSQL", "--silver", [["RFCs", 90.03], ["Python docs", 2.96], ["PostgreSQL docs", 2.54], ["CPython library", 2.23], ["Node.js docs", 0.93]]],
+    ["Security references", "NVD, Sigma, MITRE CWE/CAPEC/ATT&CK, OWASP", "--orange", [["NVD CVE reports", 51.72], ["Sigma rules", 1.76], ["OWASP Cheat Sheets", 0.56], ["MITRE CWE", 0.39], ["OWASP WSTG", 0.38], ["MITRE ATT&CK", 0.32], ["MITRE CAPEC", 0.22], ["OWASP ASVS", 0.09]]]
+  ];
+  const total = groups.reduce((a, g) => a + g[3].reduce((b, s) => b + s[1], 0), 0);
+  const bar = document.getElementById("bar"), list = document.getElementById("sources");
+  groups.forEach(([name, desc, color, items]) => {
+    const n = items.reduce((b, s) => b + s[1], 0);
+    const seg = document.createElement("span");
+    seg.style.width = (n / total * 100) + "%"; seg.style.background = C(color); seg.title = name + " · " + fmt(Math.round(n)) + "M tokens";
+    bar.appendChild(seg);
+    items.forEach(([iname, m]) => {
+      const li = document.createElement("li");
+      const dotEl = document.createElement("i"); dotEl.style.background = C(color);
+      const txt = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = iname;
+      const sm = document.createElement("small"); sm.textContent = name;
+      txt.append(b, sm);
+      const num = document.createElement("span"); num.className = "n"; num.textContent = (m >= 10 ? fmt(Math.round(m)) : m.toFixed(2)) + "M";
+      li.append(dotEl, txt, num);
+      list.appendChild(li);
+    });
+  });
+})();
+</script>
+</body>
+</html>

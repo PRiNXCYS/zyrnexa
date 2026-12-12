@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZYRNEXA brain scan: watch attention live</title>
+<meta name="description" content="Type a sentence and see where ZYRNEXA version 1's real attention looks. The whole 4-layer model runs in your browser.">
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--dim:#8b949e;--green:#3fb950;--amber:#d29922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Consolas,"Courier New",monospace}
+main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:28px;margin:0 0 4px;color:var(--green)}p{color:var(--dim);margin:6px 0 18px}
+a{color:var(--green)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+input{width:100%;padding:14px;font:inherit;font-size:18px;background:#010409;color:var(--text);border:2px solid var(--line);border-radius:10px}
+input:focus{outline:none;border-color:var(--green)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.row label{color:var(--dim)}select{font:inherit;background:#010409;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px}
+#toks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;min-height:44px}
+.t{position:relative;padding:8px 10px 18px;border-radius:8px;background:#21262d;cursor:pointer;white-space:pre;border:2px solid transparent;transition:background .15s}
+.t.q{border-color:var(--amber);background:#3a2a05;color:#fff}
+.t .p{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:11px;color:var(--green)}
+.t.future{opacity:.35;cursor:pointer}
+#next div{display:flex;gap:10px;align-items:center;margin:4px 0}#next b{min-width:120px;text-align:right}
+.bar{height:16px;background:var(--green);border-radius:4px}
+small{color:var(--dim)}
+</style></head>
+<body><main>
+<h1>&gt;_ ZYRNEXA brain scan</h1>
+<p>This is <b>version 1</b>, my first brain: 4 layers, 4 attention heads, 882,176 numbers. All of it runs <b>in your browser</b>.
+Type a sentence, then <b>tap any piece</b> to see which earlier pieces it pays attention to. From <a href="https://youtube.com/@CheapDev">Cheap Dev, Ep. 8</a>.</p>
+<div class="card">
+<input id="in" maxlength="60" value="The cat sat on the mat because it was tired." aria-label="Sentence">
+<div class="row">
+<label>layer <select id="layer"><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3" selected>4 (last)</option></select></label>
+<label>head <select id="head"><option value="avg" selected>all (average)</option><option value="0">1</option><option value="1">2</option><option value="2">3</option><option value="3">4</option></select></label>
+<small id="count"></small>
+</div>
+<div id="toks" aria-live="polite"></div>
+<small>Amber = the piece that is "asking". Brighter green = more attention. It can only look back, never ahead.</small>
+</div>
+<div class="card"><b>Its next guess</b><div id="next"></div>
+<small>Version 1 was tiny and read only 7 sentences, so expect odd answers. That is the honest point: same math as big models, far less brain.</small></div>
+<p><small>Tokens are pieces of text (Ep. 7). Version 1 knows 315 of them and reads at most 64 at once.</small></p>
+</main>
+<script src="brain.js"></script>
+<script>
+let B, R, ids = [], q = -1;
+const $ = id => document.getElementById(id);
+const vis = s => s.replace(/ /g, "·").replace(/\n/g, "↵");
+async function boot() {
+  const [meta, buf] = await Promise.all([fetch("v1.json").then(r => r.json()), fetch("v1.bin").then(r => r.arrayBuffer())]);
+  B = new ZyrnexaBrain(meta, buf); update();
+}
+function update() {
+  ids = B.encode($("in").value).slice(0, B.meta.context);
+  if (!ids.length) { $("toks").innerHTML = ""; $("next").innerHTML = ""; $("count").textContent = ""; return; }
+  R = B.run(ids);
+  const it = ids.map(i => B.decode(i)).findIndex((p, k, a) => a.slice(0, k + 1).join("").trimEnd().endsWith(" it"));
+  q = it >= 0 ? it : ids.length - 1;
+  $("count").textContent = ids.length + " pieces";
+  $("next").innerHTML = R.top.map(([i, p]) => `<div><b>${vis(B.decode(i)) || "?"}</b><span class="bar" style="width:${Math.max(2, p * 600)}px"></span>${(p * 100).toFixed(2)}%</div>`).join("");
+  paint();
+}
+function weights() {
+  const L = +$("layer").value, h = $("head").value, H = R.attn[L];
+  if (h !== "avg") return H[+h][q];
+  const out = new Float32Array(ids.length); H.forEach(A => A[q].forEach((v, j) => out[j] += v / H.length)); return out;
+}
+function paint() {
+  const w = weights();
+  $("toks").innerHTML = ids.map((id, k) => {
+    const v = k < q ? w[k] : 0, cls = k === q ? "t q" : k > q ? "t future" : "t";
+    const bg = k < q ? `background:rgba(63,185,80,${Math.min(.9, .08 + v * 1.6)})` : "";
+    return `<span class="${cls}" data-k="${k}" style="${bg}">${vis(B.decode(id))}${k < q && v >= .01 ? `<span class="p">${Math.round(v * 100)}%</span>` : ""}</span>`;
+  }).join("");
+}
+$("toks").addEventListener("click", e => { const s = e.target.closest(".t"); if (s) { q = +s.dataset.k; paint(); } });
+$("in").addEventListener("input", update); $("layer").addEventListener("change", paint); $("head").addEventListener("change", paint);
+boot();
+</script></body></html>

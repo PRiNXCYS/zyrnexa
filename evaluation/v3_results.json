@@ -1,0 +1,69 @@
+{
+    "model": "ZYRNEXA V3",
+    "checkpoint": "best.pt",
+    "parameters": 1850112,
+    "vocabulary": 4000,
+    "context_length": 256,
+    "results": [
+        {
+            "category": "General language",
+            "prompt": "Artificial intelligence is",
+            "output": "mate to use multiple threads.\n\nThis allows multiple threads.\n\nThis is one thread may use multiple threads.\n\nThreat the same process of an important memory is unavailable.\n\nThreplace the operating system may use multiple threads.\n\nThreplace the operating system may use multiple threads.\n\nIt is unavailable.\n\nTherefore the operating system may use multiple threads.\n\nThreat a process of memory from memory is unavailable, memory is unavailable, memory is unavailable. Analy. Analy. It ",
+            "metrics": {
+                "generated_tokens": 100,
+                "unique_token_ratio": 0.37,
+                "repeated_bigram_ratio": 0.5051
+            }
+        },
+        {
+            "category": "Python",
+            "prompt": "def calculate_total(price, tax):",
+            "output": "/users.users.name,\n    users.users.users.users.users.users.users.users.users.users.users.users.users.users.users\n\nusers.users.users\n\nusers.users.users\n\nusers.users.users\n\nusers.users\n\n## users.users\n\nusers.users\n\nusers.users.users\n\nusers\n\n## users.users\n\n## users\n\n## users\n\n## users\n\n## users\n\n## users.users\n\n## user",
+            "metrics": {
+                "generated_tokens": 100,
+                "unique_token_ratio": 0.07,
+                "repeated_bigram_ratio": 0.899
+            }
+        },
+        {
+            "category": "SQL",
+            "prompt": "SELECT * FROM clients WHERE",
+            "output": "TRIES\n\nMERATING RENCY\n\nLoo RENCY\n\nLoo - 1] -> Ca component that is unavailable.\n\nLeast from an exception occurs.\n\nPI need fy\n\nA useful when they can also be used by the operating system to understand the operating system may use multiple processes or another thread may use multiple threads.\n\nThis allows multiple threads.\n\nThis allows multiple threads.\n\nExamples of data from directly into memory is unavailable.\n\nSecurity and replace the operating system may ",
+            "metrics": {
+                "generated_tokens": 100,
+                "unique_token_ratio": 0.7,
+                "repeated_bigram_ratio": 0.2121
+            }
+        },
+        {
+            "category": "Networking",
+            "prompt": "A computer network is",
+            "output": "itional of one thread of one thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread of thread ",
+            "metrics": {
+                "generated_tokens": 100,
+                "unique_token_ratio": 0.05,
+                "repeated_bigram_ratio": 0.9394
+            }
+        },
+        {
+            "category": "Cybersecurity",
+            "prompt": "The purpose of authentication is",
+            "output": ".",
+            "metrics": {
+                "generated_tokens": 1,
+                "unique_token_ratio": 1.0,
+                "repeated_bigram_ratio": 0
+            }
+        },
+        {
+            "category": "Reasoning",
+            "prompt": "If all servers need electricity, and this machine is a server, then",
+            "output": "sions, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, APIs, security vulnerabilities.\n\nSecurity testing should identify or security vulnerabilities, security vulnerabilities, security vulnerabilities.\n\nSecurity testing should avoid unnecessary coupling security vulnerabilities, security vulnerabilities.\n\nClient testing should avoid unnecessary coupling security vulnerabilities.\n\nCause, and rely on the security vulnerabilities.\n\nClient or security vulnerabilities.\n\nClient security vulnerabilities.\n\nClient ",
+            "metrics": {
+                "generated_tokens": 100,
+                "unique_token_ratio": 0.26,
+                "repeated_bigram_ratio": 0.6667
+            }
+        }
+    ]
+}

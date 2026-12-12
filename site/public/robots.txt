@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://zyrnexa.princeajycuyos28.workers.dev/sitemap.xml

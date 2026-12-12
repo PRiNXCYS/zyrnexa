@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Chat with ZYRNEXA, running on your device</title>
+<meta name="description" content="Chat with ZYRNEXA, a language model built from scratch by one student. It runs entirely in your browser: nothing you type leaves your device.">
+<link rel="stylesheet" href="/chat/chat.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/">ZYRNE<b>X</b>A</a>
+  <span class="spacer"></span>
+  <a class="back" href="/">← About the model</a>
+</header>
+<main>
+  <section class="card loader" id="loader">
+    <h1>Chat with ZYRNEXA</h1>
+    <p>The model downloads once and then runs on your own GPU or CPU. Nothing you type is sent anywhere.</p>
+    <div class="row">
+      <label for="model">Model</label>
+      <select id="model"></select>
+      <button id="load" disabled>Load model</button>
+    </div>
+    <div class="bar hidden" id="bar"><i></i></div>
+    <p class="preview hidden" id="preview">Preview: V6 is not chat-trained yet, so it continues your text instead of answering. V7-chat is coming.</p>
+  </section>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <div id="log" aria-live="polite"></div>
+  <form class="composer hidden" id="composer" autocomplete="off" novalidate>
+    <label for="input" class="hidden">Message</label>
+    <textarea id="input" rows="2" placeholder="Message ZYRNEXA  (Enter to send, Shift+Enter for a new line)"></textarea>
+    <div class="row">
+      <button type="submit" id="send">Send</button>
+      <button type="button" class="ghost" id="stop" disabled>Stop</button>
+      <button type="button" class="ghost" id="newchat">New chat</button>
+      <span class="spacer" style="flex:1"></span>
+      <details id="settings"><summary>Settings</summary>
+        <label>Creativity <input type="number" id="temperature" min="0" max="2" step="0.05" value="0.7"></label>
+        <label>Top-k <input type="number" id="topk" min="1" max="500" step="1" value="40"></label>
+        <label>Repeat penalty <input type="number" id="penalty" min="1" max="2" step="0.05" value="1.1"></label>
+        <label>Max reply <input type="number" id="maxnew" min="16" max="1024" step="16" value="256"></label>
+      </details>
+    </div>
+  </form>
+</main>
+<footer>ZYRNEXA is a small model built from random weights by one student. It makes mistakes; don't trust it for anything important.</footer>
+<script src="/tokenizer.js"></script>
+<script src="/chat/prompt.js"></script>
+<script type="module" src="/chat/chat.js"></script>
+</body>
+</html>

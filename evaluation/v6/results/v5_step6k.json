@@ -1,0 +1,954 @@
+{
+ "checkpoint": "checkpoints\\kaggle_v5_125m\\zyrnexa\\checkpoints\\v5_125m\\best.pt",
+ "step": 6000,
+ "date": "2026-11-19 06:44",
+ "greedy": true,
+ "max_new_tokens": 96,
+ "zx_code_50": {
+  "pass@1": 0.04,
+  "passed": 2,
+  "total": 50,
+  "details": [
+   {
+    "id": "zx/add",
+    "pass": true,
+    "completion": "    return a + b\n",
+    "error": ""
+   },
+   {
+    "id": "zx/is_even",
+    "pass": false,
+    "completion": "    if n is None:\n        if n is None:\n            return self._n.n.n.n + n\n        else:\n            return self._n.n.n.n + n\n\n    def _even(self, other):\n        \"\"\"Return True if n is a (even if it is a subclass) or a subclass.\"\"\"\n        if not isinstance(other, type):\n            return NotImplemented\n        return self.__class__(self._\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_o2toibn3\\prog.py\", line 13\n    return self.__class__(self._\n                         ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/maximum",
+    "pass": false,
+    "completion": "    if len(m) > _MAX_COLF_MONTH[0][:1] == '_' and len(m) > _MAX_COLF_MONTH[1][:1] == '_' and len(m) > _MAX_COLF_MONTH[1][:1] == '_' and len(m) > _MAX_COLF_MONTH[\n",
+    "error": " _MAX_COLF_MONTH[1][:1] == '_' and len(m) > _MAX_COLF_MONTH[1][:1] == '_' and len(m) > _MAX_COLF_MONTH[\n                                                                                                                                                                ^\nSyntaxError: '[' was never closed\n"
+   },
+   {
+    "id": "zx/reverse_string",
+    "pass": false,
+    "completion": "    return s\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_qb_9u3mo\\prog.py\", line 6, in <module>\n    assert reverse_string('abc') == 'cba'\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/count_vowels",
+    "pass": false,
+    "completion": "    return list(_vowel(s)).__eq__(s)\n",
+    "error": "py\", line 6, in <module>\n    assert count_vowels('Hello World') == 3\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_8j7nq7fq\\prog.py\", line 3, in count_vowels\n    return list(_vowel(s)).__eq__(s)\n                ^^^^^^\nNameError: name '_vowel' is not defined\n"
+   },
+   {
+    "id": "zx/factorial",
+    "pass": false,
+    "completion": "    if n <= _len(n):\n        raise TypeError(\"n must be a number\")\n    if n >= _len(n):\n        raise TypeError(\"n must be a number\")\n    if n >= _len(n):\n        raise TypeError(\"n must be a number\")\n    if n >= _len(n):\n        raise TypeError(\"n must be a number\")\n    if n >= _len(n):\n        raise TypeError(\"n must be a number\")\n",
+    "error": "\\Local\\Temp\\zx_eval_8tzdy2ul\\prog.py\", line 15, in <module>\n    assert factorial(0) == 1\n           ^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_8tzdy2ul\\prog.py\", line 3, in factorial\n    if n <= _len(n):\n            ^^^^\nNameError: name '_len' is not defined. Did you mean: 'len'?\n"
+   },
+   {
+    "id": "zx/fibonacci",
+    "pass": false,
+    "completion": "    return fibonacci(n)\n",
+    "error": "\", line 3, in fibonacci\n    return fibonacci(n)\n           ^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_0i7_c1ij\\prog.py\", line 3, in fibonacci\n    return fibonacci(n)\n           ^^^^^^^^^^^^\n  [Previous line repeated 996 more times]\nRecursionError: maximum recursion depth exceeded\n"
+   },
+   {
+    "id": "zx/is_palindrome",
+    "pass": false,
+    "completion": "    if s[:1] in ('_', '') and s[-1:] in ('_', ''):\n        return True\n    return False\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_0z2iml2m\\prog.py\", line 8, in <module>\n    assert is_palindrome('racecar')\n           ^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/sum_list",
+    "pass": false,
+    "completion": "    return sum(map(len, nums))\n",
+    "error": "xfr7yls\\prog.py\", line 6, in <module>\n    assert sum_list([1, 2, 3]) == 6\n           ^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_nxfr7yls\\prog.py\", line 3, in sum_list\n    return sum(map(len, nums))\n           ^^^^^^^^^^^^^^^^^^^\nTypeError: object of type 'int' has no len()\n"
+   },
+   {
+    "id": "zx/average",
+    "pass": false,
+    "completion": "    return _format_range(nums)\n",
+    "error": "_eval_9k5e_6x2\\prog.py\", line 6, in <module>\n    assert average([1, 2, 3]) == 2\n           ^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_9k5e_6x2\\prog.py\", line 3, in average\n    return _format_range(nums)\n           ^^^^^^^^^^^^^\nNameError: name '_format_range' is not defined\n"
+   },
+   {
+    "id": "zx/square_all",
+    "pass": false,
+    "completion": "    return list(map(tuple.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [num\n",
+    "error": "nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [nums.__mro__, [num\n                                                                                                                                                                          ^\nSyntaxError: '[' was never closed\n"
+   },
+   {
+    "id": "zx/filter_positive",
+    "pass": false,
+    "completion": "    if isinstance(nums, str):\n        return _format_string_string_string(nums)\n    return _format_string_string(nums)\n",
+    "error": "r_positive([-1, 2, 0, 5]) == [2, 5]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_3jgn51tu\\prog.py\", line 5, in filter_positive\n    return _format_string_string(nums)\n           ^^^^^^^^^^^^^^^^^^^^^\nNameError: name '_format_string_string' is not defined\n"
+   },
+   {
+    "id": "zx/word_count",
+    "pass": false,
+    "completion": "    return ''.join(text.split('\\n') + ') + ')'\n\n    def _split_(s, quote):\n        \"\"\"Split the string.\"\"\"\n        return ''.join(s)\n\n    def _split_(s, quote):\n        \"\"\"Split the string.\"\"\"\n        return ''.join(s)\n\n    def _split_(s, quote):\n        \"\"\"Split the string.\"\"\"\n        return ''.join(s)\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_dqvva8rf\\prog.py\", line 3\n    return ''.join(text.split('\\n') + ') + ')'\n                                             ^\nSyntaxError: unterminated string literal (detected at line 3)\n"
+   },
+   {
+    "id": "zx/capitalize_words",
+    "pass": false,
+    "completion": "    if text is None:\n        return ''\n    return ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(\n",
+    "error": " + ''.join(_words) + ''.join(_words) + ''.join(_words) + ''.join(\n                                                                                                                                                                                                      ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/is_prime",
+    "pass": false,
+    "completion": "    if n is None:\n        n = n.replace(\"\\n\", \"\")\n    return n\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_nfejrgoe\\prog.py\", line 10, in <module>\n    assert not is_prime(1)\n           ^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/gcd",
+    "pass": false,
+    "completion": "    if b < 2:\n        raise ValueError(\"gcd() must be an integer\")\n    return b\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_yfez11tf\\prog.py\", line 8, in <module>\n    assert gcd(12, 18) == 6\n           ^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/remove_duplicates",
+    "pass": false,
+    "completion": "    return list(items) + []\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_72e7i42s\\prog.py\", line 6, in <module>\n    assert remove_duplicates([1, 2, 1, 3, 2]) == [1, 2, 3]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/flatten",
+    "pass": false,
+    "completion": "    if len(list(list(list)) > len(list):\n        return list(list(list(list)) for list in list(list)\n    else:\n        return list(list(list(list)) for list in list)\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_06egg_84\\prog.py\", line 3\n    if len(list(list(list)) > len(list):\n                                       ^\nSyntaxError: invalid syntax\n"
+   },
+   {
+    "id": "zx/char_frequency",
+    "pass": false,
+    "completion": "    return isinstance(s, str) and isinstance(s.startswith(s).__name__) or isinstance(s.startswith(s))\n",
+    "error": "j11vymg0\\prog.py\", line 3, in char_frequency\n    return isinstance(s, str) and isinstance(s.startswith(s).__name__) or isinstance(s.startswith(s))\n                                             ^^^^^^^^^^^^^^^^^^^^^^^^\nAttributeError: 'bool' object has no attribute '__name__'. Did you mean: '__ne__'?\n"
+   },
+   {
+    "id": "zx/celsius_to_fahrenheit",
+    "pass": false,
+    "completion": "    # Fahrenheit is defined in the following table.\n    #\n    # Fahrenheit is defined in the following table.\n    #\n    # Fahrenheit is defined in the following table.\n    #\n    # Fahrenheit is defined in the following table.\n    #\n    # Fahrenheit is defined in the following table.\n    #\n    # Fahrenheit is defined in the following table.\n    #\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_cs236orw\\prog.py\", line 17, in <module>\n    assert celsius_to_fahrenheit(0) == 32\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/clamp",
+    "pass": false,
+    "completion": "    return clamp(x, low, high, low)\n",
+    "error": "ine 6, in <module>\n    assert clamp(5, 0, 10) == 5\n           ^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_iygiz01v\\prog.py\", line 3, in clamp\n    return clamp(x, low, high, low)\n           ^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: clamp() takes 3 positional arguments but 4 were given\n"
+   },
+   {
+    "id": "zx/last_element",
+    "pass": false,
+    "completion": "    return list(items) + sorted(items)\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_kic6k6bk\\prog.py\", line 6, in <module>\n    assert last_element([1, 2, 3]) == 3\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/count_occurrences",
+    "pass": false,
+    "completion": "    return list(items) + _format_section(items)\n",
+    "error": "es([1, 2, 1], 1) == 2\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_raj92nzr\\prog.py\", line 3, in count_occurrences\n    return list(items) + _format_section(items)\n                         ^^^^^^^^^^^^^^^\nNameError: name '_format_section' is not defined\n"
+   },
+   {
+    "id": "zx/merge_dicts",
+    "pass": false,
+    "completion": "    return list(b.keys())\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_snxlzqlg\\prog.py\", line 6, in <module>\n    assert merge_dicts({'x': 1}, {'x': 2, 'y': 3}) == {'x': 2, 'y': 3}\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/sort_by_length",
+    "pass": true,
+    "completion": "    return list(sorted(words))\n",
+    "error": ""
+   },
+   {
+    "id": "zx/digits_sum",
+    "pass": false,
+    "completion": "    return _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(digits) + _sum(\n",
+    "error": " + _sum(digits) + _sum(digits) + _sum(digits) + _sum(\n                                                                                                                                                                                                                  ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/is_anagram",
+    "pass": false,
+    "completion": "    return isinstance(a, b)\n",
+    "error": "ssert is_anagram('listen', 'silent')\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_3i13yp7l\\prog.py\", line 3, in is_anagram\n    return isinstance(a, b)\n           ^^^^^^^^^^^^^^^^\nTypeError: isinstance() arg 2 must be a type, a tuple of types, or a union\n"
+   },
+   {
+    "id": "zx/chunk",
+    "pass": false,
+    "completion": "    if len(items) == 1:\n        return [(k, v) for k, v in sorted(items)]\n\n    # If we're not interested in the list, then we're done\n    # with a copy of the list, so we don't need to return it.\n    if len(items) == 1:\n        return [(k, v) for k, v in sorted(items)]\n\n    # We're done with a\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_ctwxtz9l\\prog.py\", line 14, in <module>\n    assert chunk([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/power_of_two",
+    "pass": false,
+    "completion": "    if n < 0:\n        raise ValueError(\"n must be positive\")\n    if n < 0:\n        raise ValueError(\"n must be negative\")\n    if n < 0:\n        raise ValueError(\"n must be positive\")\n    if n < 0:\n        raise ValueError(\"n must be negative\")\n    if n < 0:\n        raise ValueError(\"n must be negative\")\n    if n < 0:\n        raise ValueError(\"n must be negative\")\n    if n < 0:\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_hzqba9jx\\prog.py\", line 18\n    assert power_of_two(8)\nIndentationError: expected an indented block after 'if' statement on line 15\n"
+   },
+   {
+    "id": "zx/index_of",
+    "pass": false,
+    "completion": "    return tuple(map(operator.item, target.items), target.items)\n",
+    "error": ">\n    assert index_of([4, 5, 6], 5) == 1\n           ^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_7kudp9dy\\prog.py\", line 3, in index_of\n    return tuple(map(operator.item, target.items), target.items)\n                     ^^^^^^^^\nNameError: name 'operator' is not defined\n"
+   },
+   {
+    "id": "zx/strip_whitespace",
+    "pass": false,
+    "completion": "    lines = []\n    while lines and lines[0].strip():\n        lines.append('\\n')\n        lines.append(lines)\n        return ''.join(lines)\n\n    return ''.join(lines)\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_0je_y9to\\prog.py\", line 12, in <module>\n    assert strip_whitespace([' a ', 'b  ']) == ['a', 'b']\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/min_max",
+    "pass": false,
+    "completion": "    if not isinstance(nums, (tuple, list)):\n        raise TypeError(\"cannot use a list\")\n    return _list_from(nums, nums)\n",
+    "error": "val_22v75uaa\\prog.py\", line 8, in <module>\n    assert min_max([3, 1, 2]) == (1, 3)\n           ^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_22v75uaa\\prog.py\", line 5, in min_max\n    return _list_from(nums, nums)\n           ^^^^^^^^^^\nNameError: name '_list_from' is not defined\n"
+   },
+   {
+    "id": "zx/count_words",
+    "pass": false,
+    "completion": "    return _splitdict(text)\n",
+    "error": "\\prog.py\", line 6, in <module>\n    assert count_words('a B a') == {'a': 2, 'b': 1}\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_8a54px3e\\prog.py\", line 3, in count_words\n    return _splitdict(text)\n           ^^^^^^^^^^\nNameError: name '_splitdict' is not defined\n"
+   },
+   {
+    "id": "zx/second_largest",
+    "pass": false,
+    "completion": "    if isinstance(nums, (nums.numerator, datetime.timezone) and \\\n           datetime.timezone.utc:\n        return datetime.timezone(datetime.timezone, datetime.timezone,\n                                 timezone.utc, datetime.timezone)\n    else:\n        datetime.timezone = datetime.timezone\n        datetime.timezone = datetime.timezone\n        dat\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_j_u510kp\\prog.py\", line 3\n    if isinstance(nums, (nums.numerator, datetime.timezone) and \\\n                 ^\nSyntaxError: '(' was never closed\n"
+   },
+   {
+    "id": "zx/binary_search",
+    "pass": false,
+    "completion": "    return list(map(list, target.split(b\"), target.split(b\"), target.split(b\"))\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_oj37mt08\\prog.py\", line 3\n    return list(map(list, target.split(b\"), target.split(b\"), target.split(b\"))\n                                                                           ^\nSyntaxError: unterminated string literal (detected at line 3)\n"
+   },
+   {
+    "id": "zx/read_lines",
+    "pass": false,
+    "completion": "    return isinstance(path, bytes)\n",
+    "error": "ack (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_2807949_\\prog.py\", line 6, in <module>\n    assert open('t.txt', 'w').write('a\\nb\\n') and read_lines('t.txt') == ['a', 'b']\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/write_text",
+    "pass": false,
+    "completion": "    if not isinstance(path, bytes):\n        raise ValueError(\"Can't mix binary data with a newlines\")\n\n    # Create a new object, replacing the existing contents\n    # and the new contents.\n    if not isinstance(path, bytes):\n        raise ValueError(\"Can't mix binary data with a newlines\")\n\n    # Create a new object, replacing the existing contents\n    # and the new contents.\n    if not isinstance(path, bytes):\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_9dbebhhv\\prog.py\", line 16\n    assert write_text('w.txt', 'hi') is None and open('w.txt').read() == 'hi'\nIndentationError: expected an indented block after 'if' statement on line 13\n"
+   },
+   {
+    "id": "zx/parse_csv_line",
+    "pass": false,
+    "completion": "    if line.startswith(b'\\n'):\n        return [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_wmx8sho8\\prog.py\", line 4\n    return [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n] [b'\\n\n                      ^\nSyntaxError: unexpected character after line continuation character\n"
+   },
+   {
+    "id": "zx/safe_divide",
+    "pass": false,
+    "completion": "    return isinstance(b, (tuple(b),), {})\n",
+    "error": "rog.py\", line 6, in <module>\n    assert safe_divide(6, 3) == 2\n           ^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_22k_o6nn\\prog.py\", line 3, in safe_divide\n    return isinstance(b, (tuple(b),), {})\n                          ^^^^^^^^\nTypeError: 'int' object is not iterable\n"
+   },
+   {
+    "id": "zx/is_valid_port",
+    "pass": false,
+    "completion": "    if port is None:\n        port = sys.getdefaulttimeout()\n    if port is None:\n        port = sys.getdefaulttimeout()\n    if port is None:\n        port = sys.getdefaulttimeout()\n    if port is None:\n        port = sys.getdefaulttimeout()\n    if port is None:\n        port = sys.getdefaulttimeout()\n    if port is not None:\n        port = sys.getdefaulttimeout()\n    if port is not\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_af3qdl9d\\prog.py\", line 15\n    if port is not\n                  ^\nSyntaxError: invalid syntax\n"
+   },
+   {
+    "id": "zx/is_valid_ipv4",
+    "pass": false,
+    "completion": "    return isinstance(addr, str)\n",
+    "error": "Traceback (most recent call last):\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_usne8zcj\\prog.py\", line 7, in <module>\n    assert not is_valid_ipv4('256.1.1.1')\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError\n"
+   },
+   {
+    "id": "zx/mask_password",
+    "pass": false,
+    "completion": "    return '*' in '*' + '*' in '*' + '*' in '*' + '*' + '*' in '*' + '*' + '*' in '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*\n",
+    "error": "'*' in '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*' + '*\n                                                                                                                                                          ^\nSyntaxError: unterminated string literal (detected at line 3)\n"
+   },
+   {
+    "id": "zx/strong_password",
+    "pass": false,
+    "completion": "    return _w.startswith(pw)\n",
+    "error": "g.py\", line 6, in <module>\n    assert strong_password('Abcdefg1')\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_i4orazf6\\prog.py\", line 3, in strong_password\n    return _w.startswith(pw)\n           ^^\nNameError: name '_w' is not defined. Did you mean: 'pw'?\n"
+   },
+   {
+    "id": "zx/escape_html",
+    "pass": false,
+    "completion": "    escape_html = ''.join(escape_html.escape(text)).split('\\n')[:1])\n    escape_html = escape_html.escape(escape_html.escape(escape_html.escape(escape_html.escape(escape_html.escape(escape_html.escape(escape_html.escape(escape_html.escape(\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_dgwt588u\\prog.py\", line 3\n    escape_html = ''.join(escape_html.escape(text)).split('\\n')[:1])\n                                                                   ^\nSyntaxError: unmatched ')'\n"
+   },
+   {
+    "id": "zx/sha256_hex",
+    "pass": false,
+    "completion": "    if not isinstance(data, bytes):\n        return struct.pack('>L', data.encode('utf-8')\n    return struct.pack('>L', data.encode('utf-8')\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_y8w7gemn\\prog.py\", line 5\n    return struct.pack('>L', data.encode('utf-8')\n    ^^^^^^\nSyntaxError: invalid syntax\n"
+   },
+   {
+    "id": "zx/extract_emails",
+    "pass": false,
+    "completion": "    return email.message.Message(email.message.Message, message.errors,\n                                 email.errors=errors, maxBytes=128, maxBytes=128, maxBytes=128, maxBytes=128)\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_k3xy3t8i\\prog.py\", line 4\n    email.errors=errors, maxBytes=128, maxBytes=128, maxBytes=128, maxBytes=128)\n    ^^^^^^^^^^^^^\nSyntaxError: expression cannot contain assignment, perhaps you meant \"==\"?\n"
+   },
+   {
+    "id": "zx/count_failed_logins",
+    "pass": false,
+    "completion": "    if isinstance(log_lines, str):\n        return str(log_lines)\n    return _parse_lines(_lines, msg)\n",
+    "error": "^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_8h_e3byz\\prog.py\", line 5, in count_failed_logins\n    return _parse_lines(_lines, msg)\n           ^^^^^^^^^^^^\nNameError: name '_parse_lines' is not defined\n"
+   },
+   {
+    "id": "zx/parse_query",
+    "pass": false,
+    "completion": "    if not isinstance(query, str):\n        raise ValueError(\"'+'+' not a string\")\n    return ''.join(parse(query, ')).split('\\n'))\n",
+    "error": "  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_ht7ncvp4\\prog.py\", line 5\n    return ''.join(parse(query, ')).split('\\n'))\n                                            ^\nSyntaxError: unexpected character after line continuation character\n"
+   },
+   {
+    "id": "zx/rot13",
+    "pass": false,
+    "completion": "    if text is None:\n        return ''\n    return ''.join(contents.split('.'))\n",
+    "error": "7a4sk0jv\\prog.py\", line 8, in <module>\n    assert rot13('Hello!') == 'Uryyb!'\n           ^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_7a4sk0jv\\prog.py\", line 5, in rot13\n    return ''.join(contents.split('.'))\n                   ^^^^^^^^\nNameError: name 'contents' is not defined\n"
+   },
+   {
+    "id": "zx/top_ips",
+    "pass": false,
+    "completion": "    if n is None:\n        if n is None:\n            if n is None:\n                n = n.replace('\\n', n)\n    else:\n        n = n.replace('\\n', n)\n    if n is None:\n        n = n.replace('\\n', n)\n    if n is None:\n        n = n.replace('\\n', n)\n    else:\n        n = n.replace('\\n', n)\n",
+    "error": " GET', '1.1.1.1 POST'], 1) == ['1.1.1.1']\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Users\\User\\AppData\\Local\\Temp\\zx_eval_k3xu3hlx\\prog.py\", line 8, in top_ips\n    n = n.replace('\\n', n)\n        ^^^^^^^^^\nAttributeError: 'int' object has no attribute 'replace'\n"
+   }
+  ]
+ },
+ "zx_sec_100": {
+  "acc": 0.1,
+  "acc_norm": 0.51,
+  "chance": 0.25,
+  "total": 100,
+  "note": "acc_norm divides log-likelihood by option byte length",
+  "details": [
+   {
+    "id": "sec/000",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/001",
+    "pick": 1,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/002",
+    "pick": 3,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/003",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/004",
+    "pick": 1,
+    "pick_norm": 0,
+    "answer": 3
+   },
+   {
+    "id": "sec/005",
+    "pick": 2,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/006",
+    "pick": 1,
+    "pick_norm": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/007",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/008",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/009",
+    "pick": 3,
+    "pick_norm": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/010",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/011",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/012",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/013",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/014",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/015",
+    "pick": 3,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/016",
+    "pick": 2,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/017",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/018",
+    "pick": 3,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/019",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/020",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 2
+   },
+   {
+    "id": "sec/021",
+    "pick": 2,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/022",
+    "pick": 3,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/023",
+    "pick": 0,
+    "pick_norm": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/024",
+    "pick": 2,
+    "pick_norm": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/025",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/026",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 3
+   },
+   {
+    "id": "sec/027",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/028",
+    "pick": 3,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/029",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 0
+   },
+   {
+    "id": "sec/030",
+    "pick": 3,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/031",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/032",
+    "pick": 0,
+    "pick_norm": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/033",
+    "pick": 0,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/034",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/035",
+    "pick": 3,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/036",
+    "pick": 1,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/037",
+    "pick": 3,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/038",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/039",
+    "pick": 3,
+    "pick_norm": 2,
+    "answer": 3
+   },
+   {
+    "id": "sec/040",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/041",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/042",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/043",
+    "pick": 3,
+    "pick_norm": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/044",
+    "pick": 0,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/045",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 2
+   },
+   {
+    "id": "sec/046",
+    "pick": 0,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/047",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/048",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/049",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/050",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 3
+   },
+   {
+    "id": "sec/051",
+    "pick": 0,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/052",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 0
+   },
+   {
+    "id": "sec/053",
+    "pick": 0,
+    "pick_norm": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/054",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/055",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/056",
+    "pick": 2,
+    "pick_norm": 2,
+    "answer": 0
+   },
+   {
+    "id": "sec/057",
+    "pick": 0,
+    "pick_norm": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/058",
+    "pick": 0,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/059",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/060",
+    "pick": 0,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/061",
+    "pick": 0,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/062",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 1
+   },
+   {
+    "id": "sec/063",
+    "pick": 0,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/064",
+    "pick": 0,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/065",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/066",
+    "pick": 0,
+    "pick_norm": 0,
+    "answer": 2
+   },
+   {
+    "id": "sec/067",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 2
+   },
+   {
+    "id": "sec/068",
+    "pick": 2,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/069",
+    "pick": 2,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/070",
+    "pick": 0,
+    "pick_norm": 1,
+    "answer": 2
+   },
+   {
+    "id": "sec/071",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/072",
+    "pick": 0,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/073",
+    "pick": 1,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/074",
+    "pick": 3,
+    "pick_norm": 1,
+    "answer": 0
+   },
+   {
+    "id": "sec/075",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/076",
+    "pick": 1,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/077",
+    "pick": 2,
+    "pick_norm": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/078",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/079",
+    "pick": 2,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/080",
+    "pick": 2,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/081",
+    "pick": 2,
+    "pick_norm": 2,
+    "answer": 3
+   },
+   {
+    "id": "sec/082",
+    "pick": 3,
+    "pick_norm": 0,
+    "answer": 2
+   },
+   {
+    "id": "sec/083",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/084",
+    "pick": 2,
+    "pick_norm": 2,
+    "answer": 3
+   },
+   {
+    "id": "sec/085",
+    "pick": 3,
+    "pick_norm": 1,
+    "answer": 1
+   },
+   {
+    "id": "sec/086",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/087",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 1
+   },
+   {
+    "id": "sec/088",
+    "pick": 1,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/089",
+    "pick": 3,
+    "pick_norm": 2,
+    "answer": 2
+   },
+   {
+    "id": "sec/090",
+    "pick": 2,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/091",
+    "pick": 1,
+    "pick_norm": 0,
+    "answer": 2
+   },
+   {
+    "id": "sec/092",
+    "pick": 3,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/093",
+    "pick": 1,
+    "pick_norm": 1,
+    "answer": 3
+   },
+   {
+    "id": "sec/094",
+    "pick": 1,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/095",
+    "pick": 3,
+    "pick_norm": 2,
+    "answer": 1
+   },
+   {
+    "id": "sec/096",
+    "pick": 2,
+    "pick_norm": 0,
+    "answer": 0
+   },
+   {
+    "id": "sec/097",
+    "pick": 0,
+    "pick_norm": 3,
+    "answer": 0
+   },
+   {
+    "id": "sec/098",
+    "pick": 3,
+    "pick_norm": 3,
+    "answer": 3
+   },
+   {
+    "id": "sec/099",
+    "pick": 1,
+    "pick_norm": 3,
+    "answer": 3
+   }
+  ]
+ },
+ "val": {
+  "v3_corpus": {
+   "loss": 3.1954525291607476,
+   "bpb": 0.9457940107179958
+  },
+  "owasp": {
+   "loss": 3.2155433982204995,
+   "bpb": 1.2023900525939875
+  },
+  "rfc": {
+   "loss": 3.054591655731201,
+   "bpb": 1.1075754486854292
+  },
+  "python_docs": {
+   "loss": 2.3094337332504122,
+   "bpb": 0.9469490697125317
+  },
+  "cpython_lib": {
+   "loss": 2.434777761987242,
+   "bpb": 0.9594680786139878
+  },
+  "postgres": {
+   "loss": 2.639229868136941,
+   "bpb": 0.9717869133075209
+  },
+  "simplewiki": {
+   "loss": 2.5385444167049283,
+   "bpb": 1.1150661269996647
+  },
+  "mean_loss": 2.769653337598853
+ }
+}

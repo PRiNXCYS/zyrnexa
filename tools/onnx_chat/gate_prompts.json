@@ -1,0 +1,5 @@
+{
+ "chat": ["Hi! Who are you?", "How do I reverse a list in Python?", "What is SQL injection and how do I prevent it?"],
+ "text": ["def fibonacci(n):\n", "function debounce(fn, ms) {\n", "SELECT name, email FROM users WHERE",
+          "The internet is", "In computer security, a buffer overflow"]
+}

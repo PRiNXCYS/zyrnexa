@@ -1,0 +1,100 @@
+{"id": "sec/000", "question": "SQL injection is best prevented by", "options": ["disabling cookies", "using HTTP/2", "longer passwords", "parameterized queries"], "answer": 3}
+{"id": "sec/001", "question": "Cross-site scripting (XSS) lets an attacker", "options": ["run script in another user's browser", "overheat the CPU", "crack Wi-Fi passwords", "read the server's RAM directly"], "answer": 0}
+{"id": "sec/002", "question": "The default port for HTTPS is", "options": ["443", "80", "22", "25"], "answer": 0}
+{"id": "sec/003", "question": "The default port for SSH is", "options": ["3389", "443", "22", "21"], "answer": 2}
+{"id": "sec/004", "question": "The default port for DNS is", "options": ["110", "23", "8080", "53"], "answer": 3}
+{"id": "sec/005", "question": "The default port for SMTP is", "options": ["161", "53", "25", "3306"], "answer": 2}
+{"id": "sec/006", "question": "The default port for RDP is", "options": ["143", "22", "3389", "5432"], "answer": 2}
+{"id": "sec/007", "question": "The default port for PostgreSQL is", "options": ["5432", "27017", "3306", "1433"], "answer": 0}
+{"id": "sec/008", "question": "The default port for MySQL is", "options": ["5432", "3306", "6379", "8443"], "answer": 1}
+{"id": "sec/009", "question": "Telnet is considered insecure because it", "options": ["only works on Windows", "uses too much bandwidth", "sends data in plaintext", "requires a GPU"], "answer": 2}
+{"id": "sec/010", "question": "A firewall is used to", "options": ["render web pages", "filter network traffic", "store passwords", "compress files"], "answer": 1}
+{"id": "sec/011", "question": "Passwords should be stored as", "options": ["reversible encryption with the key in code", "plain text", "salted slow hashes like bcrypt or Argon2", "base64 strings"], "answer": 2}
+{"id": "sec/012", "question": "MD5 should not be used for password hashing because it is", "options": ["fast and broken", "not available in Python", "too slow", "patented"], "answer": 0}
+{"id": "sec/013", "question": "CSRF attacks trick a user's browser into", "options": ["changing the screen resolution", "updating the operating system", "deleting its cache", "sending an unwanted authenticated request"], "answer": 3}
+{"id": "sec/014", "question": "A common CSRF defense is", "options": ["open CORS for all origins", "disabling TLS", "larger fonts", "anti-CSRF tokens"], "answer": 3}
+{"id": "sec/015", "question": "The principle of least privilege means", "options": ["giving only the access that is needed", "giving everyone admin rights", "using the shortest password", "sharing one account"], "answer": 0}
+{"id": "sec/016", "question": "Multi-factor authentication combines", "options": ["two or more different kinds of proof", "two passwords typed twice", "two browsers", "two usernames"], "answer": 0}
+{"id": "sec/017", "question": "TLS provides", "options": ["faster CPUs", "automatic backups", "free storage", "encryption and integrity in transit"], "answer": 3}
+{"id": "sec/018", "question": "A certificate authority (CA)", "options": ["assigns MAC addresses", "routes IP packets", "signs certificates that bind keys to names", "stores user passwords"], "answer": 2}
+{"id": "sec/019", "question": "Phishing is", "options": ["a disk format", "tricking people into revealing secrets", "a type of firewall", "a compression algorithm"], "answer": 1}
+{"id": "sec/020", "question": "Ransomware typically", "options": ["speeds up the computer", "repairs disk errors", "encrypts files and demands payment", "updates drivers"], "answer": 2}
+{"id": "sec/021", "question": "A DDoS attack aims to", "options": ["make a service unavailable", "steal a single password", "fix bugs", "back up data"], "answer": 0}
+{"id": "sec/022", "question": "The CIA triad stands for", "options": ["confidentiality, integrity, availability", "control, inspection, audit", "code, input, authentication", "cipher, identity, access"], "answer": 0}
+{"id": "sec/023", "question": "Hashing differs from encryption because hashing is", "options": ["one-way", "reversible with a key", "only for images", "always slower"], "answer": 0}
+{"id": "sec/024", "question": "AES is a", "options": ["network protocol", "symmetric block cipher", "hash function", "public key algorithm"], "answer": 1}
+{"id": "sec/025", "question": "RSA is an example of", "options": ["a routing protocol", "public-key cryptography", "a hash function", "a symmetric stream cipher"], "answer": 1}
+{"id": "sec/026", "question": "SHA-256 produces a digest of", "options": ["512 bytes", "128 bits", "64 bits", "256 bits"], "answer": 3}
+{"id": "sec/027", "question": "A buffer overflow happens when a program", "options": ["closes a file twice", "writes past the end of a buffer", "uses too little memory", "sorts an empty list"], "answer": 1}
+{"id": "sec/028", "question": "Input validation should be done", "options": ["on the server", "only in the browser", "only on weekends", "never"], "answer": 0}
+{"id": "sec/029", "question": "The OWASP Top 10 is", "options": ["a list of the most critical web application risks", "a list of the fastest servers", "a password manager", "a Linux distribution"], "answer": 0}
+{"id": "sec/030", "question": "Broken access control means users can", "options": ["not log in at all", "act outside their intended permissions", "only read public pages", "change their font"], "answer": 1}
+{"id": "sec/031", "question": "Security misconfiguration includes", "options": ["default credentials left enabled", "least privilege", "using strong encryption", "applying patches"], "answer": 0}
+{"id": "sec/032", "question": "Path traversal uses sequences like", "options": ["#!", "<br>", "&&", "../"], "answer": 3}
+{"id": "sec/033", "question": "Server-side request forgery (SSRF) makes the server", "options": ["compress responses", "render HTML", "send requests to attacker-chosen destinations", "reboot itself"], "answer": 2}
+{"id": "sec/034", "question": "Command injection happens when user input is", "options": ["displayed as escaped text", "stored in a database with parameters", "passed to a system shell", "hashed with bcrypt"], "answer": 2}
+{"id": "sec/035", "question": "To safely run a subprocess in Python with user input, pass", "options": ["eval of the input", "a list of arguments without shell=True", "a string with shell=True", "the input to os.system"], "answer": 1}
+{"id": "sec/036", "question": "Python's pickle module is unsafe for", "options": ["loading untrusted data", "writing text files", "local caching of trusted objects", "saving numbers"], "answer": 0}
+{"id": "sec/037", "question": "eval() on user input is dangerous because it", "options": ["only works on integers", "executes arbitrary code", "deletes variables", "is too slow"], "answer": 1}
+{"id": "sec/038", "question": "A secure session cookie should have the flags", "options": ["Debug and Verbose", "Public and Open", "Cache and Store", "HttpOnly and Secure"], "answer": 3}
+{"id": "sec/039", "question": "The SameSite cookie attribute helps defend against", "options": ["SQL injection", "brute force", "buffer overflows", "CSRF"], "answer": 3}
+{"id": "sec/040", "question": "Content Security Policy (CSP) mainly reduces the impact of", "options": ["slow queries", "DNS caching", "XSS", "disk failure"], "answer": 2}
+{"id": "sec/041", "question": "HSTS tells browsers to", "options": ["use only HTTPS for a site", "disable JavaScript", "clear cookies", "block images"], "answer": 0}
+{"id": "sec/042", "question": "A CVE is", "options": ["an encryption algorithm", "a programming language", "an identifier for a publicly known vulnerability", "a type of firewall"], "answer": 2}
+{"id": "sec/043", "question": "A CWE describes", "options": ["a specific computer", "a category of software weakness", "a network cable", "an IP address"], "answer": 1}
+{"id": "sec/044", "question": "CVSS is used to", "options": ["route packets", "score vulnerability severity", "compile code", "encrypt disks"], "answer": 1}
+{"id": "sec/045", "question": "A zero-day vulnerability is one that", "options": ["is already fixed", "is zero bytes long", "has no patch available yet", "only affects day zero of a month"], "answer": 2}
+{"id": "sec/046", "question": "Patch management means", "options": ["deleting logs", "turning off antivirus", "applying security updates regularly", "painting servers"], "answer": 2}
+{"id": "sec/047", "question": "An intrusion detection system (IDS)", "options": ["speeds up downloads", "monitors for suspicious activity", "assigns IP addresses", "stores backups"], "answer": 1}
+{"id": "sec/048", "question": "A SIEM system", "options": ["replaces DNS", "collects and correlates security logs", "compiles C code", "is a web browser"], "answer": 1}
+{"id": "sec/049", "question": "Many 'Failed password' lines for one account in an SSH log suggest", "options": ["a disk upgrade", "normal DNS traffic", "a successful backup", "a brute-force attempt"], "answer": 3}
+{"id": "sec/050", "question": "fail2ban defends servers by", "options": ["updating the kernel", "compressing logs", "encrypting disks", "banning IPs after repeated failures"], "answer": 3}
+{"id": "sec/051", "question": "Disabling SSH password login in favor of keys", "options": ["breaks HTTPS", "makes SSH insecure", "opens port 23", "reduces brute-force risk"], "answer": 3}
+{"id": "sec/052", "question": "Root login over SSH should usually be", "options": ["disabled", "required", "shared", "the only login"], "answer": 0}
+{"id": "sec/053", "question": "A VPN", "options": ["is a type of virus", "encrypts traffic through a tunnel", "removes the need for passwords", "replaces antivirus"], "answer": 1}
+{"id": "sec/054", "question": "NAT allows", "options": ["unlimited storage", "many private hosts to share one public IP", "faster CPUs", "encrypted email"], "answer": 1}
+{"id": "sec/055", "question": "Private IPv4 ranges include", "options": ["200.0.0.0/8", "192.168.0.0/16", "1.1.1.0/24", "8.8.8.0/24"], "answer": 1}
+{"id": "sec/056", "question": "127.0.0.1 is the", "options": ["loopback address", "default gateway on every network", "broadcast address", "public DNS server"], "answer": 0}
+{"id": "sec/057", "question": "A /24 IPv4 network has how many total addresses", "options": ["24", "256", "1024", "65536"], "answer": 1}
+{"id": "sec/058", "question": "ARP maps", "options": ["users to groups", "names to IP addresses", "ports to processes", "IP addresses to MAC addresses"], "answer": 3}
+{"id": "sec/059", "question": "DNS maps", "options": ["MAC addresses to ports", "files to folders", "users to passwords", "domain names to IP addresses"], "answer": 3}
+{"id": "sec/060", "question": "DHCP is used to", "options": ["encrypt traffic", "sign certificates", "scan for viruses", "assign IP configuration to hosts automatically"], "answer": 3}
+{"id": "sec/061", "question": "TCP differs from UDP because TCP", "options": ["has no connections", "provides reliable ordered delivery", "cannot carry HTTP", "is only for video"], "answer": 1}
+{"id": "sec/062", "question": "The TCP three-way handshake is", "options": ["GET, POST, PUT", "SYN, SYN-ACK, ACK", "HELLO, OK, BYE", "ACK, FIN, RST"], "answer": 1}
+{"id": "sec/063", "question": "ICMP is used by the tool", "options": ["npm", "ping", "git", "ssh"], "answer": 1}
+{"id": "sec/064", "question": "A MAC address identifies", "options": ["a file", "a user account", "a network interface", "a website"], "answer": 2}
+{"id": "sec/065", "question": "ARP spoofing can enable", "options": ["man-in-the-middle attacks on a LAN", "automatic patching", "faster Wi-Fi", "stronger passwords"], "answer": 0}
+{"id": "sec/066", "question": "WPA2/WPA3 are", "options": ["programming languages", "file systems", "Wi-Fi security protocols", "SQL dialects"], "answer": 2}
+{"id": "sec/067", "question": "WEP is", "options": ["a firewall rule", "the newest Wi-Fi standard", "an obsolete and broken Wi-Fi encryption", "a web framework"], "answer": 2}
+{"id": "sec/068", "question": "Network segmentation helps by", "options": ["limiting how far an attacker can move", "removing firewalls", "sharing passwords", "making all hosts reachable"], "answer": 0}
+{"id": "sec/069", "question": "A DMZ is", "options": ["a network zone for public-facing servers", "a password policy", "a backup tape", "a CPU feature"], "answer": 0}
+{"id": "sec/070", "question": "Backups protect against ransomware best when they are", "options": ["never tested", "on the same disk", "offline or immutable", "stored only in RAM"], "answer": 2}
+{"id": "sec/071", "question": "The 3-2-1 backup rule suggests", "options": ["3 servers, 2 routers, 1 switch", "3 copies, 2 media types, 1 offsite", "3 passwords, 2 users, 1 admin", "3 days, 2 weeks, 1 month"], "answer": 1}
+{"id": "sec/072", "question": "Logging should avoid recording", "options": ["timestamps", "source IPs", "plaintext passwords", "event types"], "answer": 2}
+{"id": "sec/073", "question": "Secrets like API keys should be kept in", "options": ["URL query strings", "HTML comments", "environment variables or a secret manager", "public Git repositories"], "answer": 2}
+{"id": "sec/074", "question": "If an API key is committed to a public repo you should", "options": ["revoke and rotate it", "just delete the commit", "rename the file", "ignore it"], "answer": 0}
+{"id": "sec/075", "question": "JWTs must be", "options": ["trusted without checks", "signature-verified by the server", "stored in public URLs", "signed with 'none'"], "answer": 1}
+{"id": "sec/076", "question": "OAuth 2.0 is mainly used for", "options": ["disk encryption", "packet routing", "file compression", "delegated authorization"], "answer": 3}
+{"id": "sec/077", "question": "Rate limiting helps against", "options": ["typos in code", "brute-force and abuse", "certificate expiry", "slow disks"], "answer": 1}
+{"id": "sec/078", "question": "An IDOR vulnerability lets a user", "options": ["reset the server clock", "upload larger files", "use dark mode", "access another user's object by changing an ID"], "answer": 3}
+{"id": "sec/079", "question": "Clickjacking is defended with", "options": ["X-Frame-Options or frame-ancestors", "ETags", "gzip", "longer URLs"], "answer": 0}
+{"id": "sec/080", "question": "CORS controls", "options": ["how fast pages load", "which origins can read responses in a browser", "SSH keys", "database indexes"], "answer": 1}
+{"id": "sec/081", "question": "A web application firewall (WAF)", "options": ["assigns domains", "stores logs forever", "replaces the database", "filters malicious HTTP requests"], "answer": 3}
+{"id": "sec/082", "question": "Least functionality means", "options": ["installing every package", "opening all ports", "disabling unused services and ports", "running as root"], "answer": 2}
+{"id": "sec/083", "question": "Running a web server as root is risky because", "options": ["it cannot use port 80", "it breaks TLS", "it is slower", "a compromise gives full system control"], "answer": 3}
+{"id": "sec/084", "question": "chmod 777 on a file", "options": ["deletes the file", "locks the file", "encrypts the file", "lets everyone read, write and execute it"], "answer": 3}
+{"id": "sec/085", "question": "sudo lets a user", "options": ["change their username", "run commands with elevated privileges", "format disks automatically", "browse the web"], "answer": 1}
+{"id": "sec/086", "question": "/etc/shadow on Linux stores", "options": ["kernel modules", "password hashes", "web pages", "DNS records"], "answer": 1}
+{"id": "sec/087", "question": "Antivirus signatures detect", "options": ["weak Wi-Fi", "known malware patterns", "every new attack", "network latency"], "answer": 1}
+{"id": "sec/088", "question": "Sandboxing limits", "options": ["font size", "battery life", "screen brightness", "what an untrusted program can access"], "answer": 3}
+{"id": "sec/089", "question": "Code review helps security by", "options": ["slowing down CPUs", "removing tests", "catching bugs before release", "disabling logging"], "answer": 2}
+{"id": "sec/090", "question": "Static analysis (SAST) inspects", "options": ["network cables", "running memory only", "user emails", "source code without running it"], "answer": 3}
+{"id": "sec/091", "question": "Fuzzing finds bugs by", "options": ["reading documentation", "adding comments", "feeding programs random or malformed input", "renaming variables"], "answer": 2}
+{"id": "sec/092", "question": "Dependency scanning finds", "options": ["known vulnerable libraries", "unused fonts", "spelling mistakes", "slow loops"], "answer": 0}
+{"id": "sec/093", "question": "A supply-chain attack compromises", "options": ["printer paper", "the power supply", "only physical locks", "software or components you depend on"], "answer": 3}
+{"id": "sec/094", "question": "Integer overflow can cause", "options": ["values to wrap around unexpectedly", "better encryption", "smaller binaries", "faster math"], "answer": 0}
+{"id": "sec/095", "question": "Use-after-free is a bug where a program", "options": ["frees memory twice as fast", "uses memory after it was released", "never allocates memory", "writes to a file"], "answer": 1}
+{"id": "sec/096", "question": "Race conditions occur when", "options": ["the result depends on timing between threads or processes", "code runs too slowly", "a variable is unused", "a loop never ends"], "answer": 0}
+{"id": "sec/097", "question": "Secure random tokens in Python should use", "options": ["the secrets module", "time.time()", "random.random()", "the hash of the username"], "answer": 0}
+{"id": "sec/098", "question": "Incident response usually starts with", "options": ["buying new hardware", "deleting all logs", "public blame", "detection and containment"], "answer": 3}
+{"id": "sec/099", "question": "Defense in depth means", "options": ["hiding the server", "a single firewall", "one very strong password", "using multiple layers of security controls"], "answer": 3}

@@ -1,0 +1,1187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZYRNEXA: one student, one language model, from random weights</title>
+<meta name="description" content="ZYRNEXA is a 125M-parameter language model for code and defensive security, trained from random weights on 2.68B tokens of human-written, openly licensed text, on free GPUs.">
+<meta property="og:title" content="ZYRNEXA: one student, one language model, from random weights">
+<link rel="canonical" href="https://zyrnexa.princeajycuyos28.workers.dev/">
+<meta name="author" content="Prince AJ Cuyos">
+<meta property="og:image:alt" content="ZYRNEXA: one student, one language model, from random weights. Beats GPT-2 on 8 of 11 kinds of text.">
+<meta name="twitter:title" content="ZYRNEXA: a language model grown from random weights">
+<meta name="twitter:description" content="A 125M model for code and security, trained from scratch on free GPUs by one student. Beats GPT-2 on 8 of 11 kinds of text.">
+<meta name="twitter:image" content="https://zyrnexa.princeajycuyos28.workers.dev/og.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CreativeWork","name":"ZYRNEXA","alternateName":"ZYRNEXA V6-125M","description":"A 125-million-parameter language model for code and defensive security, trained from random weights on 2.68 billion tokens of human-written, openly licensed text, on free GPUs.","url":"https://zyrnexa.princeajycuyos28.workers.dev/","inLanguage":"en","dateCreated":"2026-11-17","keywords":"language model, from scratch, transformer, code, cybersecurity, PyTorch","creator":{"@type":"Person","name":"Prince AJ Cuyos","url":"https://prince-aj-cuyos.princeajycuyos28.workers.dev/"}}</script>
+<meta property="og:description" content="A from-scratch 125M model that beats GPT-2 on most code and security text. No pretrained weights, human-written data, free GPUs.">
+<meta name="theme-color" content="#060708">
+<meta property="og:image" content="https://zyrnexa.princeajycuyos28.workers.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://zyrnexa.princeajycuyos28.workers.dev/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect width='120' height='120' rx='22' fill='%23060708'/%3E%3Cpath d='M60 10 L104 34 V86 L60 110 L16 86 V34 Z' fill='none' stroke='%23dfe3e8' stroke-width='6'/%3E%3Ctext x='60' y='80' text-anchor='middle' font-family='Georgia' font-style='italic' font-size='58' fill='%23d6b25e'%3EZ%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,700;1,6..96,500&family=Manrope:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a black-tie lab. Silver for structure, gold as the signature, green / sky / orange only where they mean something. */
+:root {
+  --black: #060708;
+  --onyx: #0d0f12;
+  --onyx-2: #13161a;
+  --hair: #23272d;
+  --silver: #dfe3e8;
+  --silver-dim: #9aa1ab;
+  --silver-faint: #5d646e;
+  --gold: #d6b25e;
+  --gold-deep: #a8873a;
+  --gold-soft: rgba(214, 178, 94, 0.1);
+  --sky: #7cc8f2;
+  --green: #4fc28a;
+  --orange: #f0904a;
+  --display: "Bodoni Moda", "Didot", Georgia, serif;
+  --body: "Manrope", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; color: var(--silver); font: 400 16px/1.65 var(--body); overflow-x: hidden;
+  background:
+    radial-gradient(60rem 30rem at 85% -10%, rgba(214, 178, 94, 0.07), transparent 70%),
+    radial-gradient(40rem 30rem at -10% 40%, rgba(124, 200, 242, 0.035), transparent 70%),
+    var(--black);
+}
+::selection { background: rgba(214, 178, 94, 0.3); }
+a { color: var(--gold); text-underline-offset: 3px; }
+button, textarea { font: inherit; }
+a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 3px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(22px, env(safe-area-inset-left, 0px)); padding-right: max(22px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; text-wrap: balance; }
+h1, h2 { font-family: var(--display); font-weight: 500; letter-spacing: -0.01em; }
+h2 { font-size: clamp(34px, 5vw, 54px); line-height: 1.05; }
+h3 { font: 600 17px/1.3 var(--body); color: var(--silver); }
+p { margin: 0; max-width: 62ch; }
+.dim { color: var(--silver-dim); }
+.gold-text { background: linear-gradient(100deg, #f3dc9b 0%, var(--gold) 45%, var(--gold-deep) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.silver-text { background: linear-gradient(180deg, #ffffff 0%, #c9ced6 55%, #8e959f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.label { font: 500 12px var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); display: inline-flex; align-items: center; gap: 12px; }
+.label::before { content: ""; width: 28px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
+section { padding-block: 62px; position: relative; }
+section::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: min(1076px, calc(100% - 44px)); height: 1px; background: linear-gradient(90deg, transparent, var(--hair) 15%, var(--gold-deep) 50%, var(--hair) 85%, transparent); opacity: 0.6; }
+.head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 26px; }
+
+/* Nav */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 31; background: var(--black); }
+nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; background: rgba(6, 7, 8, 0.78); backdrop-filter: blur(14px); border-bottom: 1px solid var(--hair); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 14px; }
+.mark { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.mark svg { width: 34px; height: 34px; flex: none; }
+.wordmark { font: 500 19px/1 var(--display); letter-spacing: 0.14em; color: var(--silver); white-space: nowrap; }
+.wordmark em { font-style: italic; color: var(--gold); }
+.lockup { display: flex; align-items: center; gap: 22px; }
+.lockup svg { width: clamp(76px, 12vw, 104px); height: auto; flex: none; filter: drop-shadow(0 10px 30px rgba(214, 178, 94, 0.18)); }
+.lockup .mascot { width: clamp(76px, 10vw, 96px); height: clamp(76px, 10vw, 96px); flex: none; border-radius: 50%; filter: drop-shadow(0 8px 26px rgba(214, 178, 94, 0.16)); }
+.lockup .wordmark { font-size: clamp(30px, 5vw, 46px); }
+.lockup .est { margin-top: 10px; font: 500 12px var(--body); letter-spacing: 0.32em; color: var(--silver-dim); }
+nav ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
+nav ul a { color: var(--silver-dim); text-decoration: none; font: 500 14px var(--body); }
+nav ul a:hover { color: var(--silver); }
+nav ul a:focus-visible { color: var(--silver); }
+@media (max-width: 720px) {
+  nav .wrap { flex-wrap: wrap; gap: 10px 16px; padding-block: 10px 8px; }
+  nav ul { order: 2; width: 100%; gap: 22px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+  nav ul::-webkit-scrollbar { display: none; }
+  nav ul a { white-space: nowrap; font-size: 13px; }
+}
+
+/* Hero */
+.hero { padding-block: 46px 56px; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 42px; }
+.hero-text { display: flex; flex-direction: column; gap: 18px; }
+.status { display: inline-flex; align-items: center; gap: 10px; width: fit-content; font: 500 13px var(--mono); color: var(--green); border: 1px solid rgba(79, 194, 138, 0.4); border-radius: 999px; padding: 6px 14px; background: rgba(79, 194, 138, 0.06); }
+.status i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+@media (prefers-reduced-motion: no-preference) { .status i { animation: pulse 1.8s ease-in-out infinite; } }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.hero h1 { font-size: clamp(46px, 8.4vw, 104px); line-height: 0.98; max-width: 12ch; }
+.hero h1 em { font-style: italic; }
+.lede { font-size: 19px; color: var(--silver-dim); max-width: 56ch; }
+.facts { display: flex; flex-wrap: wrap; gap: 14px 40px; }
+.fact b { display: block; font: 500 30px/1.1 var(--display); color: var(--silver); font-variant-numeric: lining-nums tabular-nums; }
+.fact span { font-size: 14px; color: var(--silver-dim); }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: -6px; }
+.action { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--gold-deep); border-radius: 7px; color: var(--gold); text-decoration: none; font: 500 13px var(--mono); transition: background .2s ease, border-color .2s ease, transform .2s ease; }
+.action:hover { background: var(--gold-soft); border-color: var(--gold); transform: translateY(-1px); }
+.action.primary { color: var(--black); background: var(--gold); border-color: var(--gold); }
+.action.primary:hover { background: #edcf83; }
+.action:focus-visible { outline: 2px solid var(--silver); outline-offset: 3px; }
+
+/* Playground */
+.play { border: 1px solid var(--hair); border-radius: 14px; background: linear-gradient(180deg, var(--onyx-2), var(--onyx)); box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.04); overflow: hidden; min-width: 0; }
+.play-top { display: flex; justify-content: space-between; align-items: center; gap: 6px 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--hair); font: 400 13px var(--mono); color: var(--silver-dim); }
+.play>summary { cursor: pointer; list-style: none; border: 0; }
+.play>summary::-webkit-details-marker { display: none; }
+.play>summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); margin-left: auto; }
+.play[open]>summary::after { content: "−"; }
+.play[open] .play-top { border-bottom-color: var(--hair); }
+.play-top b { color: var(--gold); font-weight: 600; }
+.play-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; }
+@media (max-width: 860px) { .play-body { grid-template-columns: minmax(0, 1fr); } }
+.play-main { min-width: 0; border-right: 1px solid var(--hair); }
+@media (max-width: 860px) { .play-main { border-right: 0; border-bottom: 1px solid var(--hair); } }
+.play label { display: block; padding: 16px 20px 0; font: 500 13px var(--body); color: var(--silver-dim); }
+.play textarea { display: block; width: 100%; min-height: 72px; resize: vertical; border: 0; padding: 8px 20px 14px; background: transparent; color: var(--silver); font: 400 17px/1.5 var(--mono); }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 16px; }
+.examples button { font: 500 12px var(--mono); color: var(--silver-dim); background: transparent; border: 1px solid var(--hair); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.examples button:hover { color: var(--gold); border-color: var(--gold-deep); }
+.toks { display: flex; flex-wrap: wrap; gap: 7px; padding: 18px 20px; min-height: 96px; border-top: 1px solid var(--hair); }
+.t { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; color: inherit; cursor: pointer; max-width: 100%; }
+.t span { font: 400 16px/1.2 var(--mono); padding: 5px 9px; border: 1px solid var(--c); border-radius: 4px; color: var(--silver); background: color-mix(in srgb, var(--c) 9%, transparent); white-space: pre; max-width: 100%; overflow: hidden; text-overflow: ellipsis; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.t small { font: 400 11px var(--mono); color: var(--silver-faint); font-variant-numeric: tabular-nums; }
+.t:hover span, .t.sel span { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--c), 0 8px 20px -10px var(--c); }
+.t.sel small { color: var(--c); }
+@media (prefers-reduced-motion: no-preference) { .t { animation: rise 0.4s ease-out both; } }
+@keyframes rise { from { transform: translateY(6px); } to { transform: none; } }
+.key { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 20px; border-top: 1px solid var(--hair); font: 400 12px var(--mono); color: var(--silver-dim); }
+.key i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 7px; }
+.inspect { padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.inspect .big { font: 400 28px/1.2 var(--mono); color: var(--silver); padding: 14px; border: 1px solid var(--hair); border-radius: 8px; text-align: center; white-space: pre; overflow-x: auto; background: var(--black); }
+.inspect dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 16px; font-size: 14px; }
+.inspect dt { color: var(--silver-dim); }
+.inspect dd { margin: 0; text-align: right; font-family: var(--mono); color: var(--silver); overflow-wrap: anywhere; }
+.inspect .hint { font-size: 13px; color: var(--silver-faint); }
+.fold { border: 1px solid var(--hair); border-radius: 12px; background: rgba(13, 15, 18, .78); overflow: hidden; }
+.fold>summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; list-style: none; cursor: pointer; padding: 16px 18px; font: 600 14px var(--body); color: var(--silver); }
+.fold>summary::-webkit-details-marker { display: none; }
+.fold>summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); flex: none; }
+.fold[open]>summary::after { content: "−"; }
+.summary-detail { margin-left: auto; color: var(--silver-dim); font: 400 12px var(--mono); text-align: right; }
+.fold-inner { padding: 0 18px 18px; }
+.source-fold, .roadmap-fold { margin-top: 12px; }
+
+/* Model */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+.split > * { min-width: 0; }
+.stack { display: flex; flex-direction: column; gap: 6px; }
+.layer { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 14px 18px; border: 1px solid var(--hair); border-radius: 10px; background: var(--onyx); }
+.layer b { font: 600 15px var(--body); white-space: nowrap; }
+.layer span { font: 400 13px var(--mono); color: var(--silver-dim); text-align: right; }
+.layer.block { flex-direction: column; align-items: stretch; gap: 10px; border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-soft), transparent); }
+.layer.block .row { display: flex; justify-content: space-between; align-items: baseline; }
+.layer.block .x { font: 500 22px var(--display); color: var(--gold); }
+.parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.parts div { padding: 10px 12px; border: 1px solid var(--hair); border-radius: 8px; font-size: 13px; color: var(--silver-dim); background: var(--black); }
+.parts b { display: block; font: 600 14px var(--body); color: var(--sky); margin-bottom: 2px; }
+.parts div + div b { color: var(--green); }
+.arrow { text-align: center; color: var(--silver-faint); font-size: 13px; line-height: 1; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 13px 0; border-bottom: 1px solid var(--hair); white-space: nowrap; }
+th + th, td + td { padding-left: 14px; }
+th { font: 500 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--silver-dim); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+tr.now td { color: var(--gold); font-weight: 500; }
+tr.done td { color: var(--silver); }
+.notes { display: flex; flex-direction: column; gap: 20px; margin-top: 32px; }
+.note h3 { margin-bottom: 4px; }
+.note p { color: var(--silver-dim); font-size: 15px; }
+
+/* Generations Gallery */
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 14px; }
+.gallery:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 4px; border-radius: 8px; }
+.gallery-hint { display: none; }
+.card { border: 1px solid var(--hair); border-radius: 12px; background: var(--onyx); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; font: 500 12px var(--mono); }
+.card-head .tag { color: var(--gold); border: 1px solid var(--gold-deep); padding: 3px 8px; border-radius: 4px; }
+.card-head .meta { color: var(--silver-faint); }
+.codebox { font-variant-ligatures: none; background: var(--black); border: 1px solid var(--hair); border-radius: 8px; padding: 14px; font: 400 13px/1.5 var(--mono); color: var(--silver); overflow-x: auto; white-space: pre; }
+.codebox em { color: var(--gold); font-style: normal; }
+.codebox .kw { color: var(--sky); }
+.card p { font-size: 13px; color: var(--silver-dim); line-height: 1.5; }
+
+/* Training */
+.chart { border: 1px solid var(--hair); border-radius: 14px; padding: 18px; background: var(--onyx); position: relative; }
+.chart-note { display: flex; align-items: center; gap: 9px; margin: -4px 0 18px; color: var(--silver-dim); font: 400 12px/1.5 var(--mono); }
+.chart-note i { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); }
+.run-dashboard { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 14px; }
+.run-panel { min-width: 0; padding: 20px; border: 1px solid var(--hair); border-radius: 14px; background: linear-gradient(145deg, var(--onyx-2), var(--onyx)); }
+.run-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 15px; }
+.run-top strong { display: block; color: var(--silver); font: 600 15px var(--body); }
+.run-top span { color: var(--silver-dim); font: 400 11px var(--mono); text-align: right; }
+.run-progress { height: 8px; overflow: hidden; border-radius: 99px; background: var(--hair); }
+.run-progress span { display: block; height: 100%; width: 15.2%; border-radius: inherit; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); box-shadow: 0 0 16px rgba(214,178,94,.3); }
+.run-progress-caption { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; color: var(--silver-dim); font: 400 11px var(--mono); }
+.run-metrics { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 9px; margin-top: 18px; }
+.run-metric { min-width: 0; padding: 11px 12px; border: 1px solid var(--hair); border-radius: 9px; background: rgba(6,7,8,.48); }
+.run-metric span { display: block; color: var(--silver-faint); font: 500 10px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.run-metric b { display: block; margin-top: 4px; color: var(--silver); font: 500 20px var(--mono); font-variant-numeric: tabular-nums; }
+.run-metric small { display: block; color: var(--silver-dim); font-size: 11px; }
+.run-note { margin-top: 12px; padding: 12px 14px; border-left: 2px solid var(--gold-deep); background: var(--gold-soft); color: var(--silver-dim); font-size: 12px; line-height: 1.55; }
+.run-note b { color: var(--silver); }
+.eval-head { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.eval-head h3 { font-size: 15px; }
+.eval-head p { color: var(--silver-faint); font: 400 11px var(--mono); }
+.eval-list { display: flex; flex-direction: column; gap: 9px; }
+.eval-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 12px; align-items: center; font-size: 12px; }
+.eval-row span { color: var(--silver-dim); }
+.eval-row b { color: var(--silver); font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
+.eval-row i { grid-column: 1 / -1; height: 3px; border-radius: 99px; background: linear-gradient(90deg, var(--sky), var(--green)); opacity: .75; }
+.snapshot-foot { margin-top: 12px; color: var(--silver-faint); font: 400 10px/1.5 var(--mono); }
+.chart-hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px solid var(--hair); }
+.hud-item { display: flex; flex-direction: column; gap: 3px; }
+.hud-item span { font: 500 11px var(--mono); color: var(--silver-faint); letter-spacing: 0.08em; }
+.hud-item b { font: 500 18px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.chart svg { display: block; width: 100%; height: auto; cursor: crosshair; user-select: none; }
+.chart text { fill: var(--silver-faint); font: 400 11px var(--mono); pointer-events: none; }
+.legend { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 14px; font: 400 13px var(--mono); color: var(--silver-dim); }
+.legend i { display: inline-block; width: 18px; height: 2px; margin-right: 8px; vertical-align: middle; }
+.readout { margin-top: 12px; font: 400 13px var(--mono); color: var(--silver-dim); min-height: 22px; }
+.readout b { color: var(--gold); font-weight: 600; }
+
+/* Data */
+.bar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--hair); }
+.bar span { display: block; min-width: 4px; }
+.sources { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); column-gap: 32px; }
+.sources li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 14px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.sources i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+.sources small { display: block; color: var(--silver-dim); font-size: 13px; }
+.sources .n { font: 400 14px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.pledge { margin-top: 18px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 15px 18px; border: 1px solid var(--gold-deep); border-radius: 12px; background: linear-gradient(120deg, var(--gold-soft), transparent 60%); }
+.pledge .seal { font: 500 34px/1 var(--display); color: var(--gold); }
+.pledge div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+
+/* Roadmap */
+.road { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.road li { padding: 15px; border: 1px solid var(--hair); border-radius: 12px; background: var(--onyx); display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.road .v { font: 500 24px/1 var(--display); }
+.road .s { font: 500 12px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.road p { font-size: 13px; color: var(--silver-dim); }
+.road .done .v { color: var(--silver); }
+.road .done .s { color: var(--green); }
+.road .now { border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-soft), var(--onyx)); }
+.road .now .v, .road .now .s { color: var(--gold); }
+.road .next .v { color: var(--silver-dim); }
+.road .next .s { color: var(--sky); }
+
+/* FAQ */
+.faq { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 48px; }
+.faq details { border-bottom: 1px solid var(--hair); padding: 13px 0; }
+.faq summary { cursor: pointer; font: 600 16px var(--body); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--gold); font: 400 22px/1 var(--display); }
+.faq details[open] summary::after { content: "−"; }
+.faq p { margin-top: 10px; color: var(--silver-dim); font-size: 15px; }
+
+footer { padding-block: 30px 36px; border-top: 1px solid var(--hair); color: var(--silver-dim); font-size: 13px; }
+footer .wrap { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; }
+footer .mark svg { width: 28px; height: 28px; }
+footer .wordmark { font-size: 15px; }
+@media (max-width: 600px) {
+  section { padding-block: 42px; }
+  .hero { grid-template-columns: minmax(0, 1fr); padding-block: 32px 42px; gap: 22px; }
+  .hero-text { gap: 15px; }
+  .hero h1 { font-size: clamp(44px, 13vw, 68px); }
+  .lede { font-size: 17px; }
+  .facts { gap: 12px 20px; }
+  .fact b { font-size: 24px; }
+  .chart { padding: 12px; }
+  .chart-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .hud-item b { font-size: 15px; overflow-wrap: anywhere; }
+  .readout { font-size: 11px; }
+  .card { padding: 17px; }
+  .gallery { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 12px; margin-right: -22px; padding: 0 22px 8px 0; }
+  .gallery .card { flex: 0 0 min(86vw, 360px); scroll-snap-align: start; }
+  .gallery-hint { display: block; margin-top: 8px; color: var(--silver-faint); font: 400 11px var(--mono); }
+  .road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .road li { padding: 12px; }
+  .road p { font-size: 12px; }
+  .summary-detail { font-size: 11px; }
+  .run-dashboard { grid-template-columns: minmax(0,1fr); }
+  .run-panel { padding: 15px; }
+  .run-metric b { font-size: 18px; }
+  .fold>summary { padding: 14px; gap: 8px; }
+  .fold-inner { padding: 0 14px 14px; }
+  .play-top { padding: 13px 15px; }
+  .gallery { scrollbar-width: thin; }
+}
+@media (min-width: 601px) and (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); gap: 28px; } .road { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+@media (max-width: 420px) { nav .wordmark { font-size: 16px; letter-spacing: 0.1em; } }
+
+/* V6 additions: the learning scrubber is the one bold element; everything else stays quiet. */
+.grow { border: 1px solid var(--gold-deep); border-radius: 16px; background: linear-gradient(180deg, rgba(214,178,94,.06), var(--onyx) 40%); padding: 22px; }
+.grow-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 10px 24px; }
+.grow-step { font: 500 clamp(40px, 7vw, 76px)/1 var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.grow-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.grow-meta b { font: 500 22px var(--mono); color: var(--silver); font-variant-numeric: tabular-nums; }
+.grow-meta span { color: var(--silver-dim); font-size: 13px; }
+.grow-controls { display: flex; align-items: center; gap: 14px; margin: 18px 0 6px; }
+.grow-controls input[type=range] { flex: 1; accent-color: var(--gold); height: 28px; cursor: pointer; }
+.grow-controls input[type=range]:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 4px; }
+.grow-play { flex: none; }
+.grow-scale { display: flex; justify-content: space-between; color: var(--silver-faint); font: 400 11px var(--mono); margin-bottom: 18px; }
+.grow-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 760px) { .grow-panes { grid-template-columns: minmax(0, 1fr); } .grow-meta { align-items: flex-start; text-align: left; } }
+.pane h3 { font-size: 14px; color: var(--silver-dim); margin-bottom: 8px; font-weight: 500; }
+.pane h3 code { color: var(--gold); font: 500 13px var(--mono); }
+.pane .codebox { min-height: 172px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.grow-note { margin-top: 14px; color: var(--silver-dim); font-size: 14px; }
+.grow-note b { color: var(--silver); font-weight: 600; }
+
+.cmp table { font-size: 13px; }
+.cmp td, .cmp th { padding-block: 11px; }
+.cmp td.r { font-family: var(--mono); color: var(--silver-dim); }
+.cmp td.best { color: var(--gold); font-weight: 600; }
+.cmp td.best::after { content: "●"; font-size: 7px; margin-left: 5px; vertical-align: 2px; }
+.cmp tr.zx td { color: var(--silver); }
+.cmp tr.zx td:first-child { color: var(--gold); font-weight: 600; }
+.cmp tr.zx { background: var(--gold-soft); }
+.cmp td:first-child { padding-left: 8px; }
+.cmp small { display: block; color: var(--silver-faint); font: 400 11px var(--body); }
+.caveats { margin-top: 18px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px 32px; }
+.caveats p { font-size: 14px; color: var(--silver-dim); }
+.caveats b { color: var(--silver); }
+
+.lb { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lb li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.lb .sc { font: 500 30px/1 var(--display); color: var(--silver); font-variant-numeric: lining-nums tabular-nums; grid-row: span 2; }
+.lb .bar1 { height: 6px; border-radius: 99px; background: var(--hair); overflow: hidden; }
+.lb .bar1 i { display: block; height: 100%; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); border-radius: inherit; }
+.lb p { font-size: 14px; color: var(--silver-dim); max-width: none; }
+.lb li.best .sc { color: var(--gold); }
+.lb li.pending .sc { color: var(--silver-faint); font-size: 22px; }
+
+.eval-row i.ghost { background: var(--silver-faint); opacity: .35; }
+.eval-row .bars { grid-column: 1 / -1; display: grid; gap: 3px; }
+.eval-row .bars i { grid-column: auto; }
+.road { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 900px) { .road { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Makeover: the hero is ZYRNEXA's own output. One orchestrated moment, everything else quiet. */
+.hero2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-block: 54px 70px; align-items: center; gap: 56px; }
+.hero2 h1 { font-size: clamp(42px, 5.4vw, 76px); line-height: 1.02; max-width: 13ch; }
+.hero2 .lede { max-width: 46ch; }
+.stage { margin: 0; display: flex; flex-direction: column; border: 1px solid var(--hair); border-radius: 16px; overflow: hidden;
+  background: radial-gradient(40rem 20rem at 80% 0%, rgba(214,178,94,.08), transparent 70%), linear-gradient(180deg, var(--onyx-2), var(--black));
+  box-shadow: 0 40px 90px -50px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.04); min-width: 0; }
+.stage-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 16px 22px; border-bottom: 1px solid var(--hair); }
+.stage-top span { color: var(--silver-dim); font-size: 13px; }
+.stage-top .stage-step { color: var(--gold); white-space: nowrap; font: 500 clamp(30px, 4vw, 44px)/1 var(--display); font-variant-numeric: lining-nums tabular-nums; }
+.stage-code { flex: 1; margin: 0; padding: 22px; min-height: 300px; font: 400 15px/1.65 var(--mono); font-variant-ligatures: none; color: var(--silver); white-space: pre-wrap; overflow-wrap: anywhere; }
+.stage-code .prompt { color: var(--gold); }
+#sOut { transition: opacity .18s ease; }
+#sOut.swap { opacity: 0; }
+.stage-foot { padding: 14px 22px 18px; border-top: 1px solid var(--hair); display: flex; flex-direction: column; gap: 12px; }
+.ticks { display: flex; gap: 3px; }
+.ticks i { flex: 1; height: 4px; border-radius: 2px; background: var(--hair); transition: background .2s ease; }
+.ticks i.on { background: var(--gold-deep); }
+.ticks i.cur { background: var(--gold); box-shadow: 0 0 10px rgba(214,178,94,.5); }
+.stage-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--silver-dim); font-size: 13px; }
+.stage-meta b { color: var(--silver); font: 500 14px var(--mono); }
+.linkbtn { background: none; border: 0; padding: 6px 0; color: var(--gold); font: 500 13px var(--body); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.proof-stat { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-bottom: 22px; }
+.proof-stat b { font: 500 clamp(56px, 9vw, 104px)/.9 var(--display); color: var(--gold); font-variant-numeric: lining-nums; }
+.proof-stat span { font-size: 18px; color: var(--silver-dim); max-width: 30ch; }
+.build-play { margin-bottom: 28px; }
+@media (max-width: 600px) { .stage-top .stage-step { font-size: 26px; } .stage-top { padding: 14px 16px; } .stage-code { padding: 16px; } .stage-foot { padding: 12px 16px 14px; } }
+@media (max-width: 900px) { .hero2 { grid-template-columns: minmax(0, 1fr); } .stage-code { min-height: 240px; font-size: 14px; } }
+section.tight { padding-top: 10px; }
+section.tight::before { display: none; }
+
+/* ---------- Story scroll (portfolio case-study rhythm) ---------- */
+#progress { position: fixed; top: 0; left: 0; height: 2px; width: 0; z-index: 40; background: linear-gradient(90deg, var(--gold-deep), var(--gold)); box-shadow: 0 0 12px rgba(214,178,94,.5); }
+.kicker { font: 500 13px var(--mono); color: var(--gold); letter-spacing: .04em; }
+.s-hero { min-height: 92vh; min-height: 92svh; display: flex; align-items: flex-end; padding: 120px 0 64px; position: relative; overflow: hidden; }
+.s-hero::after { content: ""; position: absolute; right: -12vw; top: 8vh; width: 60vw; height: 60vw; max-width: 760px; max-height: 760px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(214,178,94,.10), transparent 62%); pointer-events: none; }
+.s-hero .wrap { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 22px; }
+.s-hero h1 { font-size: clamp(46px, 8.6vw, 118px); line-height: .98; max-width: none; margin: 6px 0 4px; }
+.s-lead { font-size: clamp(17px, 2vw, 21px); color: var(--silver-dim); max-width: 60ch; }
+.s-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--hair); margin-top: 26px; }
+.s-facts div { padding: 18px 20px 0 0; }
+.s-facts b { display: block; font: 500 12px var(--mono); color: var(--gold); margin-bottom: 4px; }
+.s-facts span { color: var(--silver); font-size: 15px; }
+.s-scroll { align-self: flex-start; margin-top: 18px; color: var(--silver-dim); font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }
+.s-scroll::after { content: ""; width: 1px; height: 34px; background: linear-gradient(var(--gold), transparent); }
+@media (prefers-reduced-motion: no-preference) { .s-scroll::after { animation: drip 2.2s ease-in-out infinite; } }
+@keyframes drip { 0% { transform: scaleY(0); transform-origin: top; } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
+section.chap { padding-block: 100px; }
+.two { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 56px; }
+.two .side h2 { font-size: clamp(30px, 3.6vw, 46px); line-height: 1.08; margin-top: 10px; position: sticky; top: 96px; }
+.two .side { position: relative; }
+.two .side .kicker { position: sticky; top: 76px; }
+.body { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.body > p { font-size: 18px; color: var(--silver-dim); max-width: 64ch; }
+.body > p b { color: var(--silver); font-weight: 600; }
+.body code { font: 500 .9em var(--mono); color: var(--gold); }
+.legend-groups { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13px; color: var(--silver-dim); }
+.legend-groups i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; }
+.legend-groups b { color: var(--silver); font: 500 13px var(--mono); margin-left: 6px; }
+.chart { margin-top: 4px; }
+.hard { display: flex; flex-direction: column; }
+.hard-item { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 18px; padding: 24px 0; border-bottom: 1px solid var(--hair); }
+.hard-item:first-child { padding-top: 4px; }
+.hard-item .n { font: 500 46px/1 var(--display); color: transparent; -webkit-text-stroke: 1px var(--gold); }
+.hard-item h4 { margin: 0 0 6px; font: 600 19px var(--body); color: var(--silver); }
+.hard-item p { color: var(--silver-dim); font-size: 16px; max-width: 64ch; }
+.road { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.faq.body { display: block; }
+.s-next { padding-block: 120px 110px; text-align: center; }
+.s-next h2 { font-size: clamp(40px, 7vw, 92px); line-height: 1; margin: 14px 0 34px; }
+.s-ctas { justify-content: center; }
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s ease, transform .7s ease; }
+.reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; } }
+
+/* Chapter 06: scroll drives the checkpoints */
+.ls { position: relative; margin-top: 40px; }
+.ls-sticky { position: sticky; top: 64px; height: calc(100vh - 64px); height: calc(100svh - 64px); display: flex; align-items: center; }
+.ls-grid { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 40px; align-items: center; width: 100%; }
+.ls-step { font: 500 clamp(44px, 7vw, 96px)/1 var(--display); color: var(--gold); font-variant-numeric: lining-nums tabular-nums; }
+.ls-val { margin-top: 12px; color: var(--silver-dim); font-size: 15px; }
+.ls-val b { color: var(--silver); font: 500 18px var(--mono); margin-left: 6px; }
+.ls-left .ticks { margin-top: 22px; }
+.ls-note { margin-top: 18px; color: var(--silver-dim); font-size: 16px; min-height: 4.8em; }
+.ls-note b { color: var(--silver); }
+.ls-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ls-right .codebox { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 0; }
+.ls-right #gPy { height: 214px; overflow: hidden; }
+.ls-right .codebox.en { height: 104px; overflow: hidden; }
+.pane h3 { font-size: 14px; color: var(--silver-dim); margin-bottom: 8px; font-weight: 500; }
+.pane h3 code { color: var(--gold); font: 500 13px var(--mono); }
+.ticks { display: flex; gap: 3px; }
+.ticks i { flex: 1; height: 4px; border-radius: 2px; background: var(--hair); }
+.ticks i.on { background: var(--gold-deep); }
+.ticks i.cur { background: var(--gold); box-shadow: 0 0 10px rgba(214,178,94,.5); }
+
+@media (max-width: 860px) {
+  .two { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .two .side h2, .two .side .kicker { position: static; }
+  section.chap { padding-block: 70px; }
+  .s-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .body > p { font-size: 16.5px; }
+  .ls-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ls-step { font-size: 40px; }
+  .ls-note { font-size: 14px; min-height: 3.2em; margin-top: 10px; }
+  .ls-left .ticks { margin-top: 12px; }
+  .ls-right #gPy { height: 176px; font-size: 12px; }
+  .ls-right .codebox.en { height: 86px; font-size: 12px; }
+  .road { grid-template-columns: minmax(0, 1fr); }
+  .hard-item { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; }
+  .hard-item .n { font-size: 32px; }
+}
+/* ROUND2 */
+/* Chapter rail */
+.rail { position: fixed; right: 22px; top: 50%; transform: translateY(-50%); z-index: 25; display: none; }
+@media (min-width: 1320px) { .rail { display: block; } }
+.rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.rail a { display: flex; align-items: center; justify-content: flex-end; gap: 10px; text-decoration: none; color: var(--silver-faint); font: 500 11px var(--mono); padding: 3px 0; }
+.rail a b { font-weight: 500; }
+.rail a span { opacity: 0; transform: translateX(6px); transition: opacity .2s ease, transform .2s ease; color: var(--silver-dim); font: 400 12px var(--body); white-space: nowrap; }
+.rail a i { width: 18px; height: 1px; background: var(--silver-faint); transition: width .25s ease; }
+.rail a:hover span, .rail a:focus-visible span, .rail a.cur span { opacity: 1; transform: none; }
+.rail a.cur { color: var(--gold); }
+.rail a.cur i { width: 34px; background: var(--gold); }
+.rail a.done i { background: var(--gold-deep); }
+
+/* Nexling */
+.nex { position: fixed; right: 18px; bottom: 16px; z-index: 35; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.nex.hidden { display: none; }
+.nex-svg { width: 96px; height: 70px; overflow: visible; filter: drop-shadow(0 10px 22px rgba(0,0,0,.6)); pointer-events: auto; cursor: pointer; }
+.nex-bubble { max-width: 230px; padding: 10px 13px; border-radius: 14px 14px 4px 14px; background: rgba(19,22,26,.96); border: 1px solid var(--gold-deep); color: var(--silver); font-size: 13px; line-height: 1.45; box-shadow: 0 12px 30px -12px #000; transition: opacity .3s ease, transform .3s ease; pointer-events: auto; }
+.nex-bubble.quiet { opacity: 0; transform: translateY(6px); pointer-events: none; }
+.nex-close { position: absolute; right: -4px; bottom: 58px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--hair); background: var(--onyx); color: var(--silver-dim); font: 500 14px/1 var(--body); cursor: pointer; pointer-events: auto; opacity: 0; transition: opacity .2s; }
+.nex:hover .nex-close, .nex-close:focus-visible { opacity: 1; }
+@media (hover: none) { .nex-close { opacity: .8; } }
+.nx-all, .nx-fin-l, .nx-fin-r, .nx-pupils, .nx-lids { transform-box: fill-box; transition: transform .45s cubic-bezier(.3,1.4,.5,1); }
+.nx-all { transform-origin: 50% 90%; }
+.nx-fin-l { transform-origin: 100% 60%; }
+.nx-fin-r { transform-origin: 0% 60%; }
+.nx-lids { transform-origin: 50% 0%; transform: scaleY(0); }
+.nx-m, .nx-prop { display: none; }
+.nex .nx-smile { display: inline; }
+.nex[data-pose="wave"] .nx-fin-r { transform: rotate(-28deg); }
+.nex[data-pose="read"] .nx-pupils { transform: translate(-4px, 14px); }
+.nex[data-pose="read"] .nx-book { display: inline; }
+.nex[data-pose="think"] .nx-pupils { transform: translate(8px, -8px); }
+.nex[data-pose="think"] .nx-all { transform: rotate(-6deg); }
+.nex[data-pose="think"] .nx-smile { display: none; }
+.nex[data-pose="think"] .nx-flat { display: inline; }
+.nex[data-pose="work"] .nx-lids { transform: scaleY(.45); }
+.nex[data-pose="work"] .nx-fin-l { transform: rotate(14deg); }
+.nex[data-pose="work"] .nx-fin-r { transform: rotate(-14deg); }
+.nex[data-pose="wow"] .nx-smile { display: none; }
+.nex[data-pose="wow"] .nx-o { display: inline; }
+.nex[data-pose="wow"] .nx-all { transform: scale(1.06); }
+.nex[data-pose="shy"] .nx-all { transform: rotate(8deg); }
+.nex[data-pose="shy"] .nx-pupils { transform: translate(-10px, 6px); }
+.nex[data-pose="proud"] .nx-smile { display: none; }
+.nex[data-pose="proud"] .nx-grin { display: inline; }
+.nex[data-pose="proud"] .nx-fin-l { transform: rotate(-20deg); }
+.nex[data-pose="proud"] .nx-fin-r { transform: rotate(20deg); }
+.nex[data-pose="party"] .nx-smile { display: none; }
+.nex[data-pose="party"] .nx-grin, .nex[data-pose="party"] .nx-spark { display: inline; }
+.nex[data-pose="party"] .nx-fin-l { transform: rotate(-34deg); }
+.nex[data-pose="party"] .nx-fin-r { transform: rotate(34deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .nex-svg { animation: bob 3.4s ease-in-out infinite; }
+  .nex[data-pose="work"] .nx-fin-l { animation: flapL .5s ease-in-out infinite alternate; }
+  .nex[data-pose="work"] .nx-fin-r { animation: flapR .5s ease-in-out infinite alternate; }
+  .nex[data-pose="party"] .nex-svg { animation: hop .9s ease-in-out infinite; }
+}
+@keyframes bob { 50% { transform: translateY(-5px); } }
+@keyframes hop { 40%, 60% { transform: translateY(-12px); } }
+@keyframes flapL { from { transform: rotate(14deg); } to { transform: rotate(-10deg); } }
+@keyframes flapR { from { transform: rotate(-14deg); } to { transform: rotate(10deg); } }
+@media (max-width: 600px) { .nex { right: 10px; bottom: 10px; } .nex-svg { width: 66px; height: 48px; } .nex-bubble { max-width: 200px; font-size: 12px; } .nex-close { bottom: 40px; } }
+
+/* Journey timeline */
+.tl { list-style: none; margin: 8px 0 0; padding: 0 0 0 30px; position: relative; display: flex; flex-direction: column; gap: 26px; }
+.tl::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 1px; background: var(--hair); }
+.tl::after { content: ""; position: absolute; left: 6px; top: 6px; width: 1px; height: var(--fill, 0%); max-height: calc(100% - 12px); background: linear-gradient(var(--gold-deep), var(--gold)); box-shadow: 0 0 10px rgba(214,178,94,.45); }
+.tl li { position: relative; opacity: .38; transition: opacity .4s ease; }
+.tl li.lit { opacity: 1; }
+.tl li::before { content: ""; position: absolute; left: -29px; top: 5px; width: 11px; height: 11px; border-radius: 50%; background: var(--black); border: 1px solid var(--silver-faint); transition: background .3s, border-color .3s, box-shadow .3s; }
+.tl li.lit::before { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 12px rgba(214,178,94,.6); }
+.tl time { font: 500 12px var(--mono); color: var(--gold); }
+.tl h4 { margin: 2px 0 4px; font: 600 19px var(--body); color: var(--silver); }
+.tl p { color: var(--silver-dim); font-size: 16px; max-width: 60ch; }
+.tl li.now h4 { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .tl li { opacity: 1; } }
+
+/* Fill-in-the-middle demo */
+.fim { border: 1px solid var(--hair); border-radius: 14px; background: linear-gradient(180deg, var(--onyx-2), var(--onyx)); padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.fim-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fim-top h3 { font-size: 16px; }
+.fim-lead { font-size: 15px; color: var(--silver-dim); }
+.fim-code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fim-code .pre { color: var(--sky); }
+.fim-code .suf { color: var(--green); }
+.fim-code .mid { color: var(--black); background: var(--gold); border-radius: 2px; }
+.fim-seq { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font: 400 12px var(--mono); font-variant-ligatures: none; }
+.fim-seq .sp { padding: 4px 8px; border-radius: 5px; border: 1px solid var(--gold); color: var(--gold); background: var(--gold-soft); }
+.fim-seq .seg { padding: 4px 8px; border-radius: 5px; border: 1px solid var(--hair); color: var(--silver-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fim-seq .seg.pre { border-color: rgba(124,200,242,.5); color: var(--sky); }
+.fim-seq .seg.suf { border-color: rgba(79,194,138,.5); color: var(--green); }
+.fim-seq .seg.mid { border-color: var(--gold); color: var(--silver); }
+.fim-cap { font-size: 13px; color: var(--silver-faint); }
+
+
+
+/* v3: calmer */
+
+/* v3: calmer, fewer clicks */
+.vers td:first-child { font-weight: 600; color: var(--silver); padding-left: 8px; }
+.vers td { white-space: normal; font-size: 14px; vertical-align: top; }
+.vers td.r { white-space: nowrap; font-family: var(--mono); color: var(--silver-dim); }
+.vers tr.now { background: var(--gold-soft); }
+.vers tr.now td, .vers tr.now td.r { color: var(--gold); }
+.note { margin-top: 14px; font-size: 14px; color: var(--silver-faint); max-width: 90ch; }
+.note b { color: var(--silver); }
+.tokbox { border: 1px solid var(--hair); border-radius: 12px; background: var(--onyx); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tokbox textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--black); color: var(--silver); border: 1px solid var(--hair); border-radius: 8px; padding: 10px 12px; font: 400 15px/1.5 var(--mono); font-variant-ligatures: none; }
+.tokbox textarea:focus-visible { outline: 1.5px solid var(--gold); outline-offset: 2px; }
+.tokbox .toks { display: flex; flex-wrap: wrap; gap: 5px; padding: 0; border: 0; min-height: 0; }
+.tk { font: 400 14px/1.2 var(--mono); padding: 4px 7px; border: 1px solid var(--c); border-radius: 4px; color: var(--silver); background: color-mix(in srgb, var(--c) 9%, transparent); white-space: pre; font-variant-ligatures: none; }
+.tokcount { font: 400 13px var(--mono); color: var(--silver-dim); }
+.stats4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--hair); }
+.stats4 div { padding: 14px 14px 0 0; }
+.stats4 b { display: block; font: 500 28px/1.1 var(--display); color: var(--gold); font-variant-numeric: lining-nums; }
+.stats4 span { font-size: 13px; color: var(--silver-dim); }
+.road5 { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.road5 li { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--hair); align-items: baseline; }
+.road5 b { font: 500 26px var(--display); color: var(--silver-dim); }
+.road5 li.now b { color: var(--gold); }
+.road5 span { color: var(--silver-dim); font-size: 16px; }
+.faq-plain { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.faq-plain p { font-size: 16px; color: var(--silver-dim); }
+.faq-plain b { color: var(--silver); }
+.end-mascot { width: 88px; height: 88px; border-radius: 50%; margin: 0 auto 8px; display: block; filter: drop-shadow(0 8px 26px rgba(214,178,94,.2)); }
+@media (max-width: 860px) { .stats4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .road5 li { grid-template-columns: 70px minmax(0, 1fr); } }
+
+/* v4: fixes + hero terminal + game */
+#progress { width: 100%; transform: scaleX(0); transform-origin: 0 50%; will-change: transform; }
+.reveal { opacity: 0; transform: translateY(10px); transition: opacity .5s ease, transform .5s ease; }
+.reveal.in { opacity: 1; transform: none; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 48px; align-items: end; }
+.hero-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.term { margin: 0; border: 1px solid var(--hair); border-radius: 14px; overflow: hidden; background: linear-gradient(180deg, var(--onyx-2), var(--black));
+  box-shadow: 0 40px 90px -50px #000, 0 0 0 1px rgba(214,178,94,.06); align-self: center; min-width: 0; }
+.term-top { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid var(--hair); }
+.term-top i { width: 10px; height: 10px; border-radius: 50%; background: var(--hair); }
+.term-top i:first-child { background: rgba(214,178,94,.7); }
+.term-top span { margin-left: auto; font: 400 12px var(--mono); color: var(--silver-faint); }
+.term-body { margin: 0; padding: 18px 18px 22px; min-height: 190px; font: 400 14px/1.65 var(--mono); font-variant-ligatures: none; color: var(--silver); white-space: pre-wrap; overflow-wrap: anywhere; }
+.term-prompt { color: var(--gold); }
+.caret { display: inline-block; width: 8px; height: 1.05em; background: var(--gold); vertical-align: text-bottom; margin-left: 2px; }
+@media (prefers-reduced-motion: no-preference) { .caret { animation: blink 1.1s steps(1) infinite; } }
+@keyframes blink { 50% { opacity: 0; } }
+.term figcaption { padding: 10px 14px 13px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--silver-faint); }
+.cmp-cards { display: none; list-style: none; margin: 0; padding: 0; }
+.game { margin-top: 56px; border: 1px solid var(--gold-deep); border-radius: 16px; padding: 22px; background: linear-gradient(180deg, rgba(214,178,94,.06), var(--onyx) 45%);
+  display: flex; flex-direction: column; gap: 14px; }
+.game-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.game-top h3 { font: 500 clamp(24px, 3vw, 32px)/1.1 var(--display); color: var(--silver); }
+.game-score { font: 400 13px var(--mono); color: var(--gold); }
+.game-text { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 120px; font-size: 14px; }
+.game-opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.game-opts .action { min-height: 44px; }
+.game-opts .action.right { background: rgba(79,194,138,.15); border-color: var(--green); color: var(--green); }
+.game-opts .action.wrong { background: rgba(240,144,74,.12); border-color: var(--orange); color: var(--orange); }
+.game-opts .action:disabled { cursor: default; transform: none; }
+.game-msg { font-size: 15px; color: var(--silver-dim); }
+
+.s-hero .wrap.hero-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 48px; align-items: center; }
+.hero-grid .s-hero h1, .hero-col h1 { font-size: clamp(44px, 5.6vw, 84px); }
+.term { align-self: start; margin-top: 118px; }
+.s-hero { padding-top: 40px; min-height: auto; }
+@media (min-width: 1001px) { .s-hero { padding-bottom: 72px; } }
+.proof-stat b span { font: inherit; color: inherit; max-width: none; }
+.proof2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; margin-top: 6px; }
+.proof2 b { display: block; font: 500 clamp(48px, 7vw, 84px)/.95 var(--display); color: var(--gold); font-variant-numeric: lining-nums; }
+.proof2 b span { font: inherit; color: inherit; }
+.proof2 > div > span { display: block; margin-top: 6px; font-size: 16px; color: var(--silver-dim); max-width: 26ch; }
+#losses { margin-top: 0; }
+/* chapter number + title stick together as one block (they used to stick separately and overlap) */
+.two .side { position: sticky; top: 92px; align-self: start; }
+.two .side .kicker, .two .side h2 { position: static; }
+@media (max-width: 860px) { .two .side { position: static; } }
+.cmp-cards li span { display: flex; flex-direction: column; gap: 1px; }
+.cmp-cards .vs { color: var(--silver-faint); font-size: 12px; }
+@media (max-width: 1000px) { .s-hero .wrap.hero-grid { grid-template-columns: minmax(0, 1fr); gap: 30px; } .term { margin-top: 0; } .term { align-self: stretch; } .term-body { min-height: 150px; } }
+@media (max-width: 700px) {
+  /* versions table -> cards */
+  .vers table, .vers tbody, .vers tr, .vers td { display: block; width: 100%; }
+  .vers thead { display: none; }
+  .vers tr { border: 1px solid var(--hair); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; background: var(--onyx); }
+  .vers td { border: 0; padding: 3px 0 !important; text-align: left !important; white-space: normal !important; display: flex; justify-content: space-between; gap: 12px; }
+  .vers td::before { content: attr(data-label); color: var(--silver-faint); font: 400 12px var(--mono); flex: none; }
+  .vers td:first-child { font: 500 22px var(--display); padding-bottom: 6px !important; }
+  .vers td:first-child::before { content: none; }
+  .vers td:last-child { display: block; padding-top: 8px !important; color: var(--silver-dim); }
+  .vers td:last-child::before { content: none; }
+  /* comparison table -> one card per kind of text */
+  .tbl.cmp { display: none; }
+  .cmp-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cmp-cards li { border: 1px solid var(--hair); border-radius: 12px; padding: 12px; background: var(--onyx); display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--silver-dim); }
+  .cmp-cards li.win { border-color: var(--gold-deep); background: linear-gradient(180deg, var(--gold-soft), var(--onyx)); }
+  .cmp-cards b { color: var(--silver); font-size: 15px; }
+  .cmp-cards strong { color: var(--gold); font: 500 14px var(--mono); }
+  .cmp-cards small { color: var(--silver-faint); font-size: 12px; }
+  .game { padding: 16px; margin-top: 40px; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="zx-gold" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="110" y2="110"><stop offset="0" stop-color="#f3dc9b"/><stop offset="0.5" stop-color="#d6b25e"/><stop offset="1" stop-color="#a8873a"/></linearGradient>
+    <linearGradient id="zx-silver" gradientUnits="userSpaceOnUse" x1="0" y1="4" x2="0" y2="116"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8e959f"/></linearGradient>
+    <symbol id="emblem" viewBox="0 0 120 120">
+      <path d="M60 4 L112 32 V88 L60 116 L8 88 V32 Z" fill="none" stroke="url(#zx-silver)" stroke-width="2.2"/>
+      <circle cx="60" cy="60" r="40" fill="none" stroke="url(#zx-gold)" stroke-width="2"/>
+      <g stroke="#d6b25e" stroke-width="2.5" stroke-linecap="round">
+        <line x1="60" y1="17" x2="60" y2="23"/><line x1="90.4" y1="29.6" x2="86.2" y2="33.8"/><line x1="103" y1="60" x2="97" y2="60"/><line x1="90.4" y1="90.4" x2="86.2" y2="86.2"/>
+        <line x1="60" y1="103" x2="60" y2="97"/><line x1="29.6" y1="90.4" x2="33.8" y2="86.2"/><line x1="17" y1="60" x2="23" y2="60"/><line x1="29.6" y1="29.6" x2="33.8" y2="33.8"/>
+      </g>
+      <text x="60" y="76" text-anchor="middle" font-family="'Bodoni Moda', Didot, Georgia, serif" font-size="46" font-weight="500" fill="url(#zx-silver)">Z</text>
+    </symbol>
+  </defs>
+</svg>
+<div id="progress" aria-hidden="true"></div>
+<nav>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="ZYRNEXA home"><svg aria-hidden="true"><use href="#emblem"/></svg><span class="wordmark">ZYRN<em>EX</em>A</span></a>
+    <ul>
+      <li><a href="#versions">Versions</a></li>
+      <li><a href="#learning">Learning</a></li>
+      <li><a href="#compare">Proof</a></li>
+      <li><a href="#kaggle">Kaggle</a></li>
+      <li><a href="#next">Next</a></li>
+      <li><a href="/chat">Chat</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="top">
+  <header class="s-hero">
+    <div class="wrap hero-grid">
+      <div class="hero-col">
+      <div class="lockup reveal">
+        <img class="mascot" src="nexling.svg" width="96" height="96" alt="Nexling, ZYRNEXA's mascot">
+        <div><div class="wordmark">ZYRN<em>EX</em>A</div><div class="est">EST. 2026 · MODEL V6</div></div>
+      </div>
+      <span class="status reveal"><i></i>V6 finished · V7 next</span>
+      <h1 class="reveal"><span class="silver-text">One student.</span><br><span class="gold-text">One language model,</span><br><span class="silver-text">from random weights.</span></h1>
+      <p class="s-lead reveal">ZYRNEXA is a 110-million-parameter model for code and defensive security. It started as random numbers, learned only from text people wrote, and trained on free GPUs. No pretrained model was used anywhere.</p>
+      <div class="s-facts reveal">
+        <div><b>Built by</b><span>One BSIT student, Philippines</span></div>
+        <div><b>Cost</b><span>$0, on Kaggle's free GPUs</span></div>
+        <div><b>Learned from</b><span>2.68B tokens of human text</span></div>
+        <div><b>vs GPT-2</b><span>Better on <span data-k="beats">8</span> of <span data-k="n">11</span> kinds of text</span></div>
+      </div>
+      </div>
+      <figure class="term reveal" aria-label="ZYRNEXA's real output at its final checkpoint">
+        <div class="term-top"><i></i><i></i><i></i><span>zyrnexa · step <span data-k="finalStepFmt">76,294</span></span></div>
+        <pre class="term-body"><span class="term-prompt">def read_file(path):</span><span id="termOut"></span><span class="caret" aria-hidden="true"></span></pre>
+        <figcaption>Unedited output of the finished model. <a href="/chat">Chat with ZYRNEXA (runs on your device)</a> · <a href="#learning">See how it got here</a></figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <section class="chap" id="why">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">01</div><h2>Why it exists</h2></div>
+      <div class="body reveal">
+        <p>Almost every small model today starts from somebody else's weights. ZYRNEXA starts from nothing, to answer one question: <b>how good a code and security model can one student build from scratch, for free?</b></p>
+        <p>Every part is built for it: the tokenizer, the data pipeline, the trainer and the tests. AI coding assistants help write the code. The model itself never sees a pretrained weight or a single sentence written by an AI.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap" id="versions">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">02</div><h2>Six versions in a week</h2></div>
+      <div class="body reveal">
+        <p>Each version failed in a way that taught the next one what to fix. The biggest lesson came from V5: <b>the model wasn't too small, the data was.</b></p>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="tbl vers reveal"><table>
+        <thead><tr><th>Version</th><th class="r">Parameters</th><th class="r">Training text</th><th class="r">Best val loss</th><th>What it taught us</th></tr></thead>
+        <tbody id="versBody"></tbody>
+      </table></div>
+      <p class="note reveal">Loss values are only roughly comparable across versions (different tokenizers). Python bits per byte, a fair measure: about 0.95 for V4, <b>0.574 for V6</b>.</p>
+    </div>
+  </section>
+
+  <section class="chap" id="data">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">03</div><h2>What it reads</h2></div>
+      <div class="body reveal">
+        <p><b>2.68 billion tokens from 26 sources</b>, all written by people and openly licensed: code in seven languages, security references from MITRE, OWASP and the NVD, internet standards, official docs, Stack Exchange answers and Wikipedia.</p>
+        <div class="bar" id="bar" role="img" aria-label="Share of tokens by group"></div>
+        <div class="legend-groups" id="groups"></div>
+        <p>Before reading, text becomes numbers. ZYRNEXA's tokenizer learned 32,000 pieces from its own data. Type below: this is the real tokenizer, running in your browser.</p>
+        <div class="tokbox">
+          <textarea id="input" spellcheck="false" aria-label="Text to tokenize">def read_file(path):
+    return open(path).read()</textarea>
+          <div class="toks" id="toks" aria-live="polite"></div>
+          <p class="tokcount" id="count">Loading the tokenizer…</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap" id="research">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">04</div><h2>How it trained</h2></div>
+      <div class="body reveal">
+        <p>A 12-layer transformer, written in plain PyTorch, trained in <b>four 11-hour sessions</b> on Kaggle's free GPUs. Each session saved everything and the next one continued from the same step. The last 10% slowed the learning rate to zero and leaned on code, so the model could settle.</p>
+        <div class="stats4">
+          <div><b data-k="finalStepFmt">76,294</b><span>training steps</span></div>
+          <div><b data-k="finalVal">2.141</b><span>final validation loss</span></div>
+          <div><b>31 h</b><span>of free GPU time</span></div>
+          <div><b>30k</b><span>tokens per second, at the end</span></div>
+        </div>
+        <div class="chart">
+          <svg id="chart" viewBox="0 0 720 300" role="img" aria-label="Validation loss of ZYRNEXA V6 falling from 4.49 at step 1,000 to 2.14 at step 76,294"></svg>
+          <div class="readout" id="readout">Validation loss, measured every 1,000 steps on text the model never trained on.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap ls-chap" id="learning">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">05</div><h2>Watching it learn</h2></div>
+      <div class="body reveal">
+        <p>At every checkpoint, ZYRNEXA continued the same two prompts. <b>Keep scrolling</b> to go from its first words to the finished model. Nothing is edited or picked.</p>
+      </div>
+    </div>
+    <div class="ls" id="ls" style="height: calc(234vh + 100vh)">
+      <div class="ls-sticky">
+        <div class="wrap ls-grid">
+          <div class="ls-left">
+            <div class="ls-step" id="gStep">Step 1,000</div>
+            <div class="ls-val">Validation loss <b id="gVal">4.488</b></div>
+            <div class="ticks" id="gTicks" aria-hidden="true"></div>
+            <p class="ls-note" id="gNote"></p>
+          </div>
+          <div class="ls-right">
+            <div class="pane"><h3>Prompt <code>def read_file(path):</code></h3><div class="codebox" id="gPy"></div></div>
+            <div class="pane"><h3>Prompt <code>The internet is</code></h3><div class="codebox en" id="gEn"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="game reveal" id="game">
+        <div class="game-top"><h3>Which step wrote this?</h3><span class="game-score" id="gameScore">Round 1 of 5</span></div>
+        <div class="codebox game-text" id="gameText" aria-live="polite"></div>
+        <div class="game-opts" id="gameOpts"></div>
+        <p class="game-msg" id="gameMsg" aria-live="polite">Read the real output above, then guess when in training ZYRNEXA wrote it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap" id="compare">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">06</div><h2>How it compares</h2></div>
+      <div class="body reveal">
+        <p>Five public models of the same size were given the <b>same held-out passages</b>. The score is bits per byte: how much information a model needs per byte of text. Lower is better, and it's fair across different tokenizers.</p>
+        <div class="proof2">
+          <div><b><span data-k="beats">11</span>/<span data-k="n">11</span></b><span>kinds of text where ZYRNEXA beats GPT-2</span></div>
+          <div><b><span data-k="bestOf">8</span>/<span data-k="n">11</span></b><span>where it beats all five other models</span></div>
+        </div>
+        <p class="note" id="losses"></p>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="tbl cmp reveal"><table>
+        <thead><tr><th>Model</th><th class="r">Python</th><th class="r">JS</th><th class="r">TS</th><th class="r">C</th><th class="r">SQL</th><th class="r">Shell</th><th class="r">CVE</th><th class="r">CWE</th><th class="r">OWASP</th><th class="r">SE security</th><th class="r">Wikipedia</th></tr></thead>
+        <tbody id="cmpBody"></tbody>
+      </table></div>
+      <ul class="cmp-cards reveal" id="cmpCards" aria-label="Comparison by kind of text"></ul>
+      <p class="note reveal" id="cmpNote">A dot marks the best in each column. The passages come from ZYRNEXA's own held-out split, and the other models saw 300–600 billion tokens of training text against ZYRNEXA's few billion.</p>
+    </div>
+  </section>
+
+  <section class="chap" id="kaggle">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">07</div><h2>Put to work</h2></div>
+      <div class="body reveal">
+        <p>Kaggle's <b>Name That LLM</b>: read a passage and name which of 18 commercial chatbots wrote it. Most leading entries fine-tune a 27-billion-parameter model. This entry uses ZYRNEXA only, about 250 times smaller.</p>
+        <ol class="lb" id="lb"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap" id="hard">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">08</div><h2>The hard parts</h2></div>
+      <div class="hard reveal">
+        <div class="hard-item"><span class="n">1</span><div><h4>V5 memorised its homework</h4><p>It saw 94 million tokens about ten times over. The fix was 28 times more data, and a trainer that refuses to start if any source would repeat more than four times.</p></div></div>
+        <div class="hard-item"><span class="n">2</span><div><h4>Training in 11-hour pieces</h4><p>Every save holds the weights, optimizer and data position. A test checks that a stopped-and-resumed run matches an uninterrupted one, bit for bit.</p></div></div>
+        <div class="hard-item"><span class="n">3</span><div><h4>A fair fight with GPT-2</h4><p>Different tokenizers can't be compared by loss, so the comparison uses bits per byte, and long passages are scored in overlapping windows so every token counts once.</p></div></div>
+        <div class="hard-item"><span class="n">4</span><div><h4>A score that looked too good</h4><p>One Kaggle trick scored 0.587 in testing and 0.514 for real. Testing each part on its own showed which parts were real, and the next version scored higher.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chap" id="next">
+    <div class="wrap two">
+      <div class="side"><div class="kicker">09</div><h2>What comes next</h2></div>
+      <div class="body reveal">
+        <ol class="road5">
+          <li class="now"><b>V7</b><span>195M parameters, grown from V6's trained layers, on 8.25B tokens. Then its first real conversations.</span></li>
+          <li><b>V8</b><span>About 1B parameters, if TPU time is granted. Looks things up in trusted docs and cites them.</span></li>
+          <li><b>V9–V10</b><span>3–7B parameters: runs its own code, reviews code for vulnerabilities, works as an assistant.</span></li>
+        </ol>
+        <div class="faq-plain">
+          <p><b>Can I chat with it?</b> Not yet. V6 continues text; the chat version comes with V7.</p>
+          <p><b>Is it built on another company's model?</b> No. Every weight started as a random number.</p>
+          <p><b>Who builds it?</b> Prince AJ Cuyos, a BSIT student in Tagum City, Philippines, working alone with AI coding assistants.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="s-next">
+    <div class="wrap">
+      <img class="end-mascot" src="nexling.svg" width="88" height="88" alt="">
+      <h2 class="reveal"><span class="silver-text">V6 is finished.</span><br><span class="gold-text">V7 starts now.</span></h2>
+      <div class="hero-actions s-ctas"><a class="action primary" href="https://prince-aj-cuyos.princeajycuyos28.workers.dev/">Meet the builder</a><a class="action" href="#top">Back to the start</a></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="Back to top"><svg aria-hidden="true"><use href="#emblem"/></svg><span class="wordmark">ZYRN<em>EX</em>A</span></a>
+    <span>A project by <a href="https://prince-aj-cuyos.princeajycuyos28.workers.dev/">Prince AJ Cuyos</a>. Openly licensed data, from-scratch weights.</span>
+  </div>
+</footer>
+
+<script src="tokenizer.js"></script>
+<script>
+(function () {
+  "use strict";
+  const css = getComputedStyle(document.documentElement);
+  const C = n => css.getPropertyValue(n).trim();
+  const fmt = n => n.toLocaleString("en-US");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const $ = id => document.getElementById(id);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  // ---------- reveals: start before an element enters, so nothing is ever blank while scrolling ----------
+  const revs = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduceMotion) {
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px 12% 0px" });
+    revs.forEach(r => io.observe(r));
+  } else revs.forEach(r => r.classList.add("in"));
+
+  // ---------- tokenizer (loads when you get near it) ----------
+  const input = $("input"), toksEl = $("toks"), countEl = $("count");
+  let tok = null;
+  const kindColor = p => { const c = p.trim(); if (!c) return "--silver-faint"; if (c.length >= 4 && /^[\p{L}_]+$/u.test(c)) return "--gold";
+    if (/^\p{Nd}+$/u.test(c)) return "--green"; if (/^[\p{L}\p{M}_]+$/u.test(c)) return "--sky"; return "--orange"; };
+  const visible = s => s.replace(/ /g, "·").replace(/\n/g, "↵").replace(/\t/g, "→");
+  function renderTok() {
+    if (!tok) return;
+    const ids = tok.encode(input.value);
+    countEl.textContent = fmt(input.value.length) + " characters → " + fmt(ids.length) + " tokens";
+    const frag = document.createDocumentFragment();
+    ids.slice(0, 300).forEach(id => { const piece = tok.tokenText(id), s = el("span", "tk", visible(piece)); s.style.setProperty("--c", C(kindColor(piece))); s.title = "token " + id; frag.appendChild(s); });
+    toksEl.replaceChildren(frag);
+  }
+  input.addEventListener("input", renderTok);
+  let tokLoading = false;
+  function loadTok() {
+    if (tokLoading) return; tokLoading = true;
+    fetch("tokenizer.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(d => { tok = ZyrnexaTokenizer.create(d.merges, d.byte_offset); renderTok(); })
+      .catch(() => { countEl.textContent = "The tokenizer didn't load. Refresh the page to try again."; });
+  }
+  if ("IntersectionObserver" in window) {
+    const tio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { loadTok(); tio.disconnect(); } }, { rootMargin: "900px 0px" });
+    tio.observe($("data"));
+  } else loadTok();
+
+  // ---------- data groups (corpus sizes are fixed for V6) ----------
+  const groups = [["Code", "--gold", 1501.7], ["Wikipedia", "--sky", 781.0], ["Stack Exchange", "--green", 241.6],
+                  ["Docs and RFCs", "--silver", 98.7], ["Security references", "--orange", 55.5]];
+  const total = groups.reduce((a, g) => a + g[2], 0);
+  groups.forEach(([name, color, n]) => {
+    const seg = el("span"); seg.style.width = (n / total * 100) + "%"; seg.style.background = C(color); $("bar").appendChild(seg);
+    const g = el("span"), i = el("i"), b = el("b", null, fmt(Math.round(n)) + "M"); i.style.background = C(color); g.append(i, name, b); $("groups").appendChild(g);
+  });
+
+  // ---------- everything else comes from data.json (rebuilt by tools/update_site.py) ----------
+  fetch("data.json", { cache: "no-cache" }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(start).catch(() => {
+    $("readout").textContent = "The live data didn't load. Refresh the page to try again.";
+  });
+
+  function start(D) {
+    const bind = { finalVal: D.finalVal.toFixed(3), finalStepFmt: fmt(D.finalStep), beats: D.compare.beatsGpt2, n: D.compare.n, bestOf: D.compare.bestOf };
+    document.querySelectorAll("[data-k]").forEach(e => { if (bind[e.dataset.k] != null) e.textContent = bind[e.dataset.k]; });
+    [heroTerminal, versions, curve, compare, kaggle, learning, game].forEach(f => { try { f(D); } catch (err) { console.error(f.name, err); } });
+  }
+
+  // ---------- hero terminal: types the finished model's real output, once ----------
+  function heroTerminal(D) {
+    const last = D.samples[D.samples.length - 1];
+    const text = last.py.replace(/^def read_file\(path\):/, "");
+    const out = $("termOut");
+    if (reduceMotion) { out.textContent = text; return; }
+    let i = 0;
+    const type = () => { i += 1 + (Math.random() < 0.3 ? 1 : 0); out.textContent = text.slice(0, i); if (i < text.length) setTimeout(type, 10 + Math.random() * 22); };
+    setTimeout(type, 900);
+  }
+
+  // ---------- versions: table on desktop, cards on phones (labels come from data-label) ----------
+  function versions(D) {
+    const heads = ["Version", "Parameters", "Training text", "Best val loss", "What it taught us"];
+    D.versions.forEach(v => {
+      const tr = el("tr", v.now ? "now" : null);
+      [v.v, v.params, v.data, v.val == null ? "–" : v.val.toFixed(2), v.lesson].forEach((t, j) => {
+        const td = el("td", j > 0 && j < 4 ? "r" : null, t); td.dataset.label = heads[j]; tr.appendChild(td); });
+      $("versBody").appendChild(tr);
+    });
+  }
+
+  // ---------- validation curve: draws itself once, on a timer, when it comes into view ----------
+  function curve(D) {
+    const ev = D.evals.map(([s, v]) => ({ s, v }));
+    const svg = $("chart"), readout = $("readout");
+    const L = 48, R = 690, T = 20, B = 250, maxS = Math.ceil(D.finalStep / 1000) * 1000 + 1500, lo = 2.0, hi = 4.6;
+    const x = s => L + (s / maxS) * (R - L), y = v => B - ((Math.min(hi, v) - lo) / (hi - lo)) * (B - T);
+    const NS = "http://www.w3.org/2000/svg";
+    const add = (tag, a, txt, parent) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; (parent || svg).appendChild(e); return e; };
+    const defs = add("defs", {});
+    const grad = add("linearGradient", { id: "gfill", x1: "0", y1: "0", x2: "0", y2: "1" }, null, defs);
+    add("stop", { offset: "0", "stop-color": C("--gold"), "stop-opacity": "0.24" }, null, grad);
+    add("stop", { offset: "1", "stop-color": C("--gold"), "stop-opacity": "0" }, null, grad);
+    for (const v of [2.0, 2.5, 3.0, 3.5, 4.0, 4.5]) { add("line", { x1: L, x2: R, y1: y(v), y2: y(v), stroke: C("--hair"), "stroke-dasharray": "2 2" }); add("text", { x: L - 10, y: y(v) + 4, "text-anchor": "end" }, v.toFixed(1)); }
+    for (const s of [0, 20000, 40000, 60000]) add("text", { x: x(s), y: B + 20, "text-anchor": "middle" }, s ? (s / 1000) + "k" : "0");
+    add("text", { x: x(D.finalStep), y: B + 20, "text-anchor": "middle" }, Math.round(D.finalStep / 1000) + "k");
+    [[7000, "session 2"], [25000, "session 3"], [55100, "session 4"], [68665, "finish"]].forEach(([s, t]) => {
+      add("line", { x1: x(s), x2: x(s), y1: T, y2: B, stroke: C("--silver-faint"), "stroke-dasharray": "3 4", opacity: "0.6" });
+      add("text", { x: x(s) + 5, y: T + 12 }, t);
+    });
+    const d = ev.map((p, i) => (i ? "L" : "M") + x(p.s).toFixed(1) + " " + y(p.v).toFixed(1)).join(" ");
+    const clipR = add("rect", { x: L, y: 0, width: 0, height: B + 2 }, null, add("clipPath", { id: "curveClip" }, null, defs));
+    add("path", { d: d + " L" + x(ev[ev.length - 1].s) + " " + B + " L" + x(ev[0].s) + " " + B + " Z", fill: "url(#gfill)", "clip-path": "url(#curveClip)" });
+    const lineP = add("path", { d, fill: "none", stroke: C("--gold"), "stroke-width": 2.5, "stroke-linejoin": "round", "stroke-linecap": "round" });
+    const dot = add("circle", { r: 5, fill: C("--gold"), stroke: C("--onyx"), "stroke-width": 1.5 });
+    const lenP = lineP.getTotalLength(); lineP.style.strokeDasharray = lenP;
+    const seg = ev.map((p, i) => i ? Math.hypot(x(p.s) - x(ev[i - 1].s), y(p.v) - y(ev[i - 1].v)) : 0);
+    const stepB = el("b"), valB = el("b"), tail = document.createTextNode("");
+    readout.replaceChildren("Step ", stepB, ": validation loss ", valB, tail);
+    function drawAt(t) {
+      t = Math.min(1, Math.max(0, t));                       // rAF timestamps can be slightly before the start time
+      const f = t * (ev.length - 1), head = Math.min(ev.length - 1, Math.floor(f)), frac = f - head;
+      const nx = Math.min(ev.length - 1, head + 1);
+      const px = x(ev[head].s) + (x(ev[nx].s) - x(ev[head].s)) * frac, py = y(ev[head].v) + (y(ev[nx].v) - y(ev[head].v)) * frac;
+      clipR.setAttribute("width", Math.max(0, px - L));
+      let acc = 0; for (let i = 1; i <= head; i++) acc += seg[i];
+      acc += (nx > head ? seg[nx] : 0) * frac;
+      lineP.style.strokeDashoffset = Math.max(0, lenP - acc);
+      dot.setAttribute("cx", px); dot.setAttribute("cy", py);
+      const shown = ev[Math.min(ev.length - 1, Math.round(f))];
+      stepB.textContent = fmt(shown.s); valB.textContent = shown.v.toFixed(3); tail.textContent = t >= 1 ? ", the finished model" : "";
+    }
+    drawAt(0);
+    // hover / touch: read any checkpoint (after the draw animation has finished)
+    const guide = add("line", { y1: T, y2: B, stroke: C("--gold"), "stroke-width": 1, "stroke-dasharray": "3 3", opacity: 0 });
+    const hit = add("rect", { x: L - 10, y: T - 10, width: R - L + 20, height: B - T + 30, fill: "transparent", style: "cursor: crosshair" });
+    let ready = false;
+    function pointAt(clientX) {
+      if (!ready) return;
+      const r = svg.getBoundingClientRect(), sx = ((clientX - r.left) / r.width) * 720;
+      const s = Math.max(0, Math.min(maxS, (sx - L) / (R - L) * maxS));
+      let k = 0; ev.forEach((p, i) => { if (Math.abs(p.s - s) < Math.abs(ev[k].s - s)) k = i; });
+      const px = x(ev[k].s), py = y(ev[k].v);
+      guide.setAttribute("x1", px); guide.setAttribute("x2", px); guide.setAttribute("opacity", 0.8);
+      dot.setAttribute("cx", px); dot.setAttribute("cy", py);
+      stepB.textContent = fmt(ev[k].s); valB.textContent = ev[k].v.toFixed(3);
+      const prev = ev[k - 1];
+      tail.textContent = k === ev.length - 1 ? ", the finished model" : prev ? " (" + (ev[k].v <= prev.v ? "−" : "+") + Math.abs(ev[k].v - prev.v).toFixed(3) + " vs step " + fmt(prev.s) + ")" : ", the first evaluation";
+    }
+    const reset = () => { guide.setAttribute("opacity", 0); if (ready) drawAt(1); };
+    hit.addEventListener("mousemove", e => pointAt(e.clientX));
+    hit.addEventListener("mouseleave", reset);
+    hit.addEventListener("touchmove", e => { if (e.touches.length) { pointAt(e.touches[0].clientX); e.preventDefault(); } }, { passive: false });
+    hit.addEventListener("touchend", reset);
+    let drawn = false;
+    const play = () => {
+      if (drawn) return; drawn = true;
+      if (reduceMotion) { drawAt(1); ready = true; return; }
+      const t0 = performance.now(), dur = 2600, ease = t => 1 - Math.pow(1 - t, 3);
+      const tick = now => { const t = Math.min(1, Math.max(0, (now - t0) / dur)); drawAt(ease(t)); if (t < 1) requestAnimationFrame(tick); else ready = true; };
+      requestAnimationFrame(tick);
+    };
+    if ("IntersectionObserver" in window) {
+      const cio = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { play(); cio.disconnect(); } }, { threshold: 0.4 });
+      cio.observe(svg);
+    } else { drawAt(1); ready = true; }
+  }
+
+  // ---------- comparison: table (desktop) + one card per kind of text (phones) ----------
+  function compare(D) {
+    const c = D.compare, best = c.cols.map((_, j) => Math.min(...c.rows.map(r => r.vals[j] ?? 9)));
+    c.rows.forEach(r => {
+      const tr = el("tr", r.zx ? "zx" : null), td0 = el("td", null, r.name); td0.appendChild(el("small", null, r.sub)); tr.appendChild(td0);
+      r.vals.forEach((v, j) => tr.appendChild(el("td", "r" + (v === best[j] ? " best" : ""), v == null ? "–" : v.toFixed(3))));
+      $("cmpBody").appendChild(tr);
+    });
+    const zx = c.rows.find(r => r.zx), g2 = c.rows.find(r => r.name === "GPT-2");
+    c.cols.forEach((col, j) => {
+      const winner = c.rows.reduce((a, r) => (r.vals[j] ?? 9) < (a.vals[j] ?? 9) ? r : a);
+      const li = el("li", zx.vals[j] === best[j] ? "win" : null);
+      const line = el("span"), top = el("span"); top.append("ZYRNEXA ", el("strong", null, zx.vals[j].toFixed(3))); line.append(top);
+      if (g2) line.append(el("span", "vs", "GPT-2 " + g2.vals[j].toFixed(3)));
+      li.append(el("b", null, col), line, el("small", null, zx.vals[j] === best[j] ? "Best of all six" : "Best: " + winner.name + " " + winner.vals[j].toFixed(3)));
+      $("cmpCards").appendChild(li);
+    });
+    const lost = c.cols.map((col, j) => [col, j]).filter(([, j]) => zx.vals[j] !== best[j])
+      .map(([col, j]) => col + " (" + c.rows.find(r => r.vals[j] === best[j]).name + ")");
+    $("losses").textContent = lost.length ? "Still behind on " + lost.join(", ") + "." : "Best of all six on every kind of text.";
+    if (c.zxStep && c.zxStep < D.finalStep) $("cmpNote").prepend("ZYRNEXA at step " + fmt(c.zxStep) + " of " + fmt(D.finalStep) + " (the rerun on the finished model is on its way). ");
+  }
+
+  // ---------- Kaggle: each new best on the way up ----------
+  function kaggle(D) {
+    const best = D.kaggle.best;
+    D.kaggle.ladder.forEach(({ score, note }) => {
+      const li = el("li", score === best ? "best" : null), bar = el("div", "bar1"), f = el("i");
+      f.style.width = (score * 100) + "%"; bar.appendChild(f);
+      li.append(el("span", "sc", score.toFixed(3)), bar, el("p", null, note + (score === best ? " Current best." : "")));
+      $("lb").appendChild(li);
+    });
+  }
+
+  // ---------- chapter 05: scrolling moves through the checkpoints ----------
+  function learning(D) {
+    const S = D.samples, ls = $("ls");
+    ls.style.height = "calc(" + (S.length * 13) + "vh + 100vh)";
+    S.forEach(() => $("gTicks").appendChild(el("i")));
+    const notes = {
+      1000: "Grammar-shaped noise. It knows English has words and Python has indentation, little more.",
+      3000: "Sentences hold together, but the facts are invented: a city in 'Bethington'.",
+      7000: "End of session 1. The code opens a file for writing, then tries to read it.",
+      13000: "It has met the CVE feed: the sentence turns into a vulnerability report.",
+      20000: "Fluent and confident, and the fact is made up. Facts come much later than fluency.",
+      23000: "First fully correct function: with open, try/finally, return.",
+      26000: "Docstring, explicit UTF-8, a context manager, the right return.",
+      56000: "Session 4 begins. The code is consistently valid now.",
+      70000: "The finishing phase: the learning rate falls to zero, and the code gets tidier." };
+    notes[D.finalStep] = "The finished V6.";
+    let cur = -1;
+    function showG(i) {
+      if (i === cur) return; cur = i; const p = S[i];
+      $("gStep").textContent = "Step " + fmt(p.s); $("gVal").textContent = p.val.toFixed(3);
+      $("gPy").textContent = p.py; $("gEn").textContent = p.en;
+      $("gNote").textContent = notes[p.s] || "Checkpoint " + (i + 1) + " of " + S.length + ".";
+      [...$("gTicks").children].forEach((t, j) => { t.className = j < i ? "on" : j === i ? "cur" : ""; });
+    }
+    const prog = $("progress");
+    let ticking = false;
+    function onScroll() {
+      ticking = false;
+      const h = document.documentElement;
+      prog.style.transform = "scaleX(" + (h.scrollTop / Math.max(1, h.scrollHeight - innerHeight)) + ")";
+      const r = ls.getBoundingClientRect();
+      const t = Math.min(1, Math.max(0, -r.top / Math.max(1, ls.offsetHeight - innerHeight)));
+      showG(Math.min(S.length - 1, Math.floor(t * S.length)));
+    }
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
+    addEventListener("resize", onScroll);
+    showG(0); onScroll();
+  }
+
+  // ---------- game: which step wrote this? ----------
+  function game(D) {
+    const S = D.samples, pick = s => S.reduce((a, p) => Math.abs(p.s - s) < Math.abs(a.s - s) ? p : a);
+    const stages = [["Step " + fmt(pick(1000).s), pick(1000)], ["Step " + fmt(pick(7000).s), pick(7000)],
+                    ["Step " + fmt(pick(26000).s), pick(26000)], ["Finished model", S[S.length - 1]]];
+    const plan = [[3, "py"], [0, "en"], [2, "py"], [1, "en"], [3, "en"]];
+    let r = 0, score = 0;
+    const opts = $("gameOpts");
+    function show() {
+      const [ans, kind] = plan[r];
+      $("gameText").textContent = stages[ans][1][kind];
+      $("gameScore").textContent = "Round " + (r + 1) + " of " + plan.length + " · score " + score;
+      $("gameMsg").textContent = "When in training did ZYRNEXA write this?";
+      opts.replaceChildren();
+      stages.forEach(([label], j) => { const b = el("button", "action", label); b.type = "button"; b.addEventListener("click", () => answer(j, b), { once: true }); opts.appendChild(b); });
+    }
+    function answer(j, btn) {
+      const [ans] = plan[r], right = j === ans;
+      if (right) score++;
+      [...opts.children].forEach((b, k) => { b.disabled = true; if (k === ans) b.classList.add("right"); });
+      if (!right) btn.classList.add("wrong");
+      $("gameMsg").textContent = (right ? "Correct! " : "Not quite: it was " + stages[ans][0] + ". ") + "Validation loss there: " + stages[ans][1].val.toFixed(3) + ".";
+      $("gameScore").textContent = "Round " + (r + 1) + " of " + plan.length + " · score " + score;
+      const next = el("button", "action primary", r + 1 < plan.length ? "Next round" : "See my score"); next.type = "button";
+      next.addEventListener("click", () => { r++; if (r < plan.length) show(); else finish(); });
+      opts.appendChild(next); next.focus({ preventScroll: true });
+    }
+    function finish() {
+      $("gameText").textContent = "You scored " + score + " out of " + plan.length + ".";
+      $("gameMsg").textContent = score >= 4 ? "You can read a model's growth like a pro." : "The early steps are easy to spot; the later ones get close. That's the model learning.";
+      $("gameScore").textContent = "Done";
+      const again = el("button", "action", "Play again"); again.type = "button";
+      again.addEventListener("click", () => { r = 0; score = 0; show(); });
+      opts.replaceChildren(again);
+    }
+    show();
+  }
+})();
+</script>
+</body>
+</html>

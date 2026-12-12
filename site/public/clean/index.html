@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Would you keep it? Clean ZYRNEXA's data</title>
+<meta name="description" content="Real text from ZYRNEXA's training data. Keep it or drop it? See which filter caught each one, and try to beat the filters' score.">
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--text:#e6edf3;--dim:#8b949e;--green:#3fb950;--amber:#d29922;--red:#f85149}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Consolas,"Courier New",monospace}
+main{max-width:760px;margin:0 auto;padding:22px 14px 60px}
+h1{font-size:26px;margin:0 0 4px;color:var(--green)}p{color:var(--dim);margin:6px 0 14px}
+a{color:var(--green)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0}
+.meta{display:flex;justify-content:space-between;gap:8px;color:var(--dim);font-size:14px;flex-wrap:wrap}
+pre{margin:10px 0;padding:12px;background:#010409;border:1px solid var(--line);border-radius:10px;max-height:340px;overflow:auto;
+ white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font:14px/1.45 Consolas,"Courier New",monospace;color:var(--text)}
+.btns{display:flex;gap:10px}
+button{flex:1;min-height:52px;font:inherit;font-size:18px;font-weight:bold;border-radius:10px;border:2px solid var(--line);background:#21262d;color:var(--text);cursor:pointer}
+button.keep{border-color:var(--green)}button.drop{border-color:var(--red)}
+button:disabled{opacity:.45;cursor:default}
+#res{margin-top:12px;display:none}
+#res .v{font-weight:bold}#res .ok{color:var(--green)}#res .bad{color:var(--red)}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:#3a2a05;color:var(--amber);font-size:14px}
+#next{margin-top:12px;display:none;width:100%}
+.bar{height:10px;background:#21262d;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green);width:0}
+.big{font-size:34px;color:var(--green);margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}td{padding:4px 6px;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right}
+#share{width:100%;padding:12px;font:inherit;background:#010409;color:var(--text);border:2px solid var(--line);border-radius:10px;min-height:56px}
+small{color:var(--dim)}
+</style></head>
+<body><main>
+<h1>&gt;_ Would you keep it?</h1>
+<p>Real text from the pile I train on. Some is good. Some is junk. Keep it, or drop it? Then see which of my cleaning filters caught it. From <a href="https://youtube.com/@CheapDev">Cheap Dev, Ep. 9</a>.</p>
+
+<div class="card" id="game">
+  <div class="meta"><span id="prog"></span><span id="src"></span></div>
+  <pre id="txt" tabindex="0"></pre>
+  <div class="btns"><button class="keep" id="bk">Keep</button><button class="drop" id="bd">Drop</button></div>
+  <div id="res" aria-live="polite"></div>
+  <button id="next">Next</button>
+</div>
+
+<div class="card" id="end" style="display:none">
+  <b>Your score</b>
+  <div class="big" id="sc"></div>
+  <div class="bar"><i id="barfill"></i></div>
+  <p id="vs"></p>
+  <table id="by"></table>
+  <p><b>Share it</b></p>
+  <textarea id="share" readonly></textarea>
+  <div class="btns" style="margin-top:10px"><button id="again">Play again</button><button id="copy">Copy</button></div>
+  <p><small>Watch <a href="https://youtube.com/@CheapDev">the episode</a> or look inside the brain at <a href="/brain/">/brain/</a>.</small></p>
+</div>
+<p><small>Every sample is real text from files on my disk, cut to fit. Secrets and personal data are already replaced with &lt;SECRET&gt;, &lt;EMAIL&gt; or &lt;IP&gt;. Runs fully in your browser.</small></p>
+</main>
+<script src="clean.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const NAMES = {license: "Licence check", code_junk: "Junk code filter", secrets: "Secrets scrub", duplicate: "Duplicate filter", decontam: "Exam check"};
+let S = [], i = 0, ans = {};
+function shuffle(a){a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]];}return a;}
+function show(){
+  const s=S[i]; $("prog").textContent=`Sample ${i+1} of ${S.length}`; $("src").textContent=s.source;
+  $("txt").textContent=s.text; $("txt").scrollTop=0; $("res").style.display="none"; $("next").style.display="none";
+  $("bk").disabled=$("bd").disabled=false;
+}
+function answer(a){
+  const s=S[i]; ans[s.id]=a; $("bk").disabled=$("bd").disabled=true;
+  const ok=a===s.verdict, r=$("res"); r.style.display="block";
+  const f = s.filter ? `<span class="tag">${NAMES[s.filter]}</span> ` : `<span class="tag">Passed every filter</span> `;
+  r.innerHTML = `<div class="v ${ok?"ok":"bad"}">${ok?"Correct":"Not quite"}: the filters say <b>${s.verdict.toUpperCase()}</b>.</div>${f}<div>${s.reason.replace(/</g,"&lt;")}</div>`;
+  $("next").style.display="block"; $("next").textContent = i+1<S.length ? "Next" : "See my score";
+}
+function finish(){
+  $("game").style.display="none"; $("end").style.display="block";
+  const r=score(ans,S), z=zyrnexaScore(S);
+  $("sc").textContent=`${r.correct} / ${r.total}`; $("barfill").style.width=(100*r.correct/r.total)+"%";
+  $("vs").textContent = r.correct===z.correct ? "You matched my filters. Perfect." : `My filters scored ${z.correct} / ${z.total}. Can you beat that?`;
+  $("by").innerHTML = Object.entries(r.byFilter).map(([f,v])=>`<tr><td>${NAMES[f]||f}</td><td>${v.caught} / ${v.total} caught</td></tr>`).join("");
+  $("share").value=`I scored ${r.correct}/${r.total} on "Would you keep it?" Can you beat it? ${location.origin}/clean/`;
+}
+function start(){S=shuffle(SAMPLES);i=0;ans={};$("game").style.display="block";$("end").style.display="none";show();}
+$("bk").onclick=()=>answer("keep"); $("bd").onclick=()=>answer("drop");
+$("next").onclick=()=>{ if(i+1<S.length){i++;show();} else finish(); };
+$("again").onclick=start;
+$("copy").onclick=()=>{ $("share").select(); try{navigator.clipboard.writeText($("share").value);}catch(e){document.execCommand("copy");} $("copy").textContent="Copied"; };
+let SAMPLES=[];
+fetch("samples.json").then(r=>r.json()).then(d=>{SAMPLES=d;start();});
+</script>
+</body></html>

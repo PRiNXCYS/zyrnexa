@@ -1,0 +1,242 @@
+[
+ {
+  "id": "k1",
+  "source": "Python docs",
+  "text": "\"bisect\" --- Array bisection algorithm\n**************************************\n\n**Source code:** Lib/bisect.py\n\n======================================================================\n\nThis module provides support for maintaining a list in sorted order\nwithout having to sort the list after each insertion.  For long lists\nof items with expensive comparison operations, this can be an\nimprovement over linear searches or frequent resorting.\n\nThe module is called \"bisect\" because it uses a basic bisection\nalgorithm to...",
+  "verdict": "keep",
+  "filter": null,
+  "reason": "Official docs, human-written, nothing to remove.",
+  "raw_sha1": "477c82d2b02a9ea7b90ec871fb3f87efbaba9ca2",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/python_docs.jsonl",
+   "id": "python_docs-0000199"
+  }
+ },
+ {
+  "id": "k2",
+  "source": "Python standard library",
+  "text": "\"\"\"Bisection algorithms.\"\"\"\n\n\ndef insort_right(a, x, lo=0, hi=None, *, key=None):\n    \"\"\"Insert item x in list a, and keep it sorted assuming a is sorted.\n\n    If x is already in a, insert it to the right of the rightmost x.\n\n    Optional args lo (default 0) and hi (default len(a)) bound the\n    slice of a to be searched.\n\n    A custom key function can be supplied to customize the sort order.\n    \"\"\"\n    if key is None:\n        lo = bisect_right(a, x, lo, hi)\n    else:\n        lo = bisect_right(a, key(x), lo, hi, key=key)\n    a.insert(lo, x)\n\n\ndef bis...",
+  "verdict": "keep",
+  "filter": null,
+  "reason": "Clean, hand-written code with a permissive licence.",
+  "raw_sha1": "7d1b18fdaa0bd9085e304f9146293a06bf04202a",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/cpython_lib.jsonl",
+   "id": "cpython_lib-0000057"
+  },
+  "path": "bisect.py",
+  "license": "PSF-2.0"
+ },
+ {
+  "id": "k3",
+  "source": "OWASP cheat sheet",
+  "text": "# Input Validation Cheat Sheet\n\n## Introduction\n\nInput validation checks whether data meets an application's requirements before the application uses it. It reduces the risk of malformed data, invalid business operations, and excessive resource consumption. [OWASP's Proactive Control C3](https://top10proactive.owasp.org/archive/2024/the-top-10/c3-validate-input-and-handle-exceptions/) distinguishes validation from the additional defenses needed when using that data:\n\n- Use [parameterized queries](SQL_Injection_P...",
+  "verdict": "keep",
+  "filter": null,
+  "reason": "Open security guide written by people. Passes every filter.",
+  "raw_sha1": "a584da763cfef834a56a8f37de7dbfab5907d1b6",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/owasp.jsonl",
+   "id": "owasp-0000054"
+  }
+ },
+ {
+  "id": "k4",
+  "source": "Human-written Q&A",
+  "text": "Q: What is a computer?\nA: A computer is an electronic device that generates output from input by the user. A computer can have a visual display to show user input as well as output. Modern computers have lot of sophisticated parts which includes a monitor for display, a keyboard for typing input, a mouse for browsing and CPU for processing the input.",
+  "verdict": "keep",
+  "filter": null,
+  "reason": "A person wrote this answer. Clear, short, no junk.",
+  "raw_sha1": "e340c84d4afa065b63b6ced5a0ff51a7cf7e81ae",
+  "raw_ref": {
+   "kind": "sft",
+   "file": "data/v7/sft/train.jsonl",
+   "q": "What is a computer?"
+  }
+ },
+ {
+  "id": "l1",
+  "source": "Python package file",
+  "text": "\"\"\"\ncertifi.py\n~~~~~~~~~~\n\nThis module returns the installation location of cacert.pem or its contents.\n\"\"\"\nimport sys\nimport atexit\n\ndef exit_cacert_ctx() -> None:\n    _CACERT_CTX.__exit__(None, None, None)  # type: ignore[union-attr]\n\n\nif sys.version_info >= (3, 11):\n\n    from importlib.resources import as_file, files\n\n    _CACERT_CTX = None\n    _CACERT_PATH = None\n\n    def where() -> str:\n        # This is slig...",
+  "verdict": "drop",
+  "filter": "license",
+  "reason": "Licence is MPL-2.0 (copyleft). Not on the allowed list.",
+  "raw_sha1": "b7076f1997872af585dc68bec247e81884fba82b",
+  "raw_ref": {
+   "kind": "file",
+   "path": ".venv/Lib/site-packages/certifi/core.py"
+  },
+  "license": "MPL-2.0"
+ },
+ {
+  "id": "l2",
+  "source": "Python package file",
+  "text": "# -*- coding: utf-8 -*-\nfrom __future__ import absolute_import, unicode_literals\nimport os\nimport pkgutil\n\n_replaces = pkgutil.get_data(__name__, 'data.bin').decode('utf8').split('\\x00')\n\ndef unidecode(txt):\n    chars = []\n    for ch in txt:\n        codepoint = ord(ch)\n\n        if not codepoint:\n            chars.append('\\x00')\n            continue\n\n        try:\n            chars.append(_replaces[codepoint-1])...",
+  "verdict": "drop",
+  "filter": "license",
+  "reason": "Licence says only 'Artistic License'. Unclear, so it is dropped.",
+  "raw_sha1": "d773fc1ff1149a5358e98a1b5e198a00a81ca217",
+  "raw_ref": {
+   "kind": "file",
+   "path": ".venv/Lib/site-packages/text_unidecode/__init__.py"
+  },
+  "license": "Artistic License"
+ },
+ {
+  "id": "j1",
+  "source": "JavaScript file",
+  "text": "/*!\n * ONNX Runtime Web v1.31.1\n * Copyright (c) Microsoft Corporation. All rights reserved.\n * Licensed under the MIT License.\n */\nvar tt=Object.defineProperty;var zn=Object.getOwnPropertyDescriptor;var jn=Object.getOwnPropertyNames;var Vn=Object.prototype.hasOwnProperty;var nt=(e=>typeof require<\"u\"?require:typeof Proxy<\"u\"?new Proxy(e,{get:(t,n)=>(typeof require<\"u\"?require:t)[n]}):e)(functi...",
+  "verdict": "drop",
+  "filter": "code_junk",
+  "reason": "Minified: the whole file is squashed into a few huge lines.",
+  "raw_sha1": "8716ad5e5decf045c3a34dc5ad7eef05ea79b407",
+  "raw_ref": {
+   "kind": "file",
+   "path": "site/public/vendor/ort/ort.wasm.min.mjs"
+  },
+  "path": "ort.wasm.min.mjs"
+ },
+ {
+  "id": "j2",
+  "source": "package-lock.json",
+  "text": "{\n  \"name\": \"intro\",\n  \"version\": \"1.0.0\",\n  \"lockfileVersion\": 3,\n  \"requires\": true,\n  \"packages\": {\n    \"\": {\n      \"name\": \"intro\",\n      \"version\": \"1.0.0\",\n      \"dependencies\": {\n        \"playwright-core\": \"^1.48.2\"\n      }\n    },\n    \"node_modules/playwright-core\": {\n      \"version\": \"1.48.2\",\n      \"resolved\": \"https://registry.npmjs.org/playwright-core/-/playwright-core-1.48.2.tgz\",\n      \"integrity\": \"s...",
+  "verdict": "drop",
+  "filter": "code_junk",
+  "reason": "A lock file. A tool wrote it; no person did.",
+  "raw_sha1": "b04af684cbf1a5d5fc1fb006f7ce55184d1f1045",
+  "raw_ref": {
+   "kind": "file",
+   "path": "branding/intro/package-lock.json"
+  },
+  "path": "package-lock.json"
+ },
+ {
+  "id": "j3",
+  "source": "Python file",
+  "text": "# -*- coding: utf-8 -*-\n# Generated by the protocol buffer compiler.  DO NOT EDIT!\n# NO CHECKED-IN PROTOBUF GENCODE\n# source: google/protobuf/any.proto\n# Protobuf Python Version: 7.36.2\n\"\"\"Generated protocol buffer code.\"\"\"\nfrom google.protobuf import descriptor as _descriptor\nfrom google.protobuf import descriptor_pool as _descriptor_pool\nfrom google.protobuf import runtime_version as _runtime_version\nfrom google...",
+  "verdict": "drop",
+  "filter": "code_junk",
+  "reason": "Auto-generated ('DO NOT EDIT') by a compiler, not written by a person.",
+  "raw_sha1": "7837a0d7673ef22d0da147480dc882fb0eccaa91",
+  "raw_ref": {
+   "kind": "file",
+   "path": ".venv/Lib/site-packages/google/protobuf/any_pb2.py"
+  },
+  "path": "any.py"
+ },
+ {
+  "id": "s1",
+  "source": "OWASP cheat sheet",
+  "text": "- Check a plaintext password against a hashed password by using the  `check-password` utility function.\n\n  ```python\n  from django.contrib.auth.hashers import check_password\n  #...\n  plain_pwd = '<SECRET>'\n  hashed_pwd = '<SECRET>'\n\n  if check_password(plain_pwd, hashed_pwd):\n    print(\"The password is correct.\")\n  else:\n    print(\"The password is incorrect.\")\n  ```\n\n## Key Management\n\nThe `SECRET_KEY` parameter in settings.py is used for cryptographic signing and should be kept confidential....",
+  "verdict": "drop",
+  "filter": "secrets",
+  "reason": "A password in the code. Replaced with <SECRET>.",
+  "raw_sha1": "76eb60fb662ba9a0ca1a02c91f87562c23485aa2",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/owasp.jsonl",
+   "id": "owasp-0000037"
+  }
+ },
+ {
+  "id": "s2",
+  "source": "OWASP cheat sheet",
+  "text": "- For sensitive workloads, enforce single-use execution environments if the platform supports it.\n\n**Bad:**\n\n```python\n# Secret stays in global variable across invocations\nSECRET_KEY = \"<SECRET>\"\n```\n\n**Good:**\n\n```python\nimport os\nfrom my_secrets_lib import get_secret\n\ndef lambda_handler(event, context):\n    secret = get_secret(\"db-password\")  # fetch fresh each time\n    ...\n```\n\n### 6. Secrets Management\n\nSee the [Secrets Management Cheat Sheet](Secrets_Management_Cheat_Sheet.md) for secret...",
+  "verdict": "drop",
+  "filter": "secrets",
+  "reason": "A secret key in the code. Replaced with <SECRET>.",
+  "raw_sha1": "93a7db07913da3a7380af5b8dcb0d9f768f74cb6",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/owasp.jsonl",
+   "id": "owasp-0000107"
+  }
+ },
+ {
+  "id": "s3",
+  "source": "OWASP cheat sheet",
+  "text": "    \"useragent\": \"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.108 Safari/537.36\",\n    \"source_ip\": \"<IP>\",\n    \"host_ip\": \"10.12.7.9\",\n    \"hostname\": \"portalauth.foobar.com\",\n    \"protocol\": \"https\",\n    \"port\": \"440\",\n    \"request_uri\": \"/api/v2/auth/\",\n    \"request_method\": \"POST\",\n    \"region\": \"AWS-US-WEST-2\",\n    \"geo\": \"USA\"\n}\n```\n\n## The Vocabulary\n\nWhat follows are the various event types that should be captured. For each ev...",
+  "verdict": "drop",
+  "filter": "secrets",
+  "reason": "Real-looking IP addresses are replaced with <IP>.",
+  "raw_sha1": "2f4a1f3cf4f339b849b53ec5cb0d178378744901",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/owasp.jsonl",
+   "id": "owasp-0000067"
+  }
+ },
+ {
+  "id": "d1",
+  "source": "Docs page pair",
+  "text": "tsm_system_rows — the SYSTEM_ROWS sampling method for TABLESAMPLE\n\n The tsm_system_rows module provides the table sampling method SYSTEM_ROWS, which can be used in the TABLESAMPLE clause of a SELECT command.\n\n This table sampling method accepts a...\n--- later copy ---\ntsm_system_time — the SYSTEM_TIME sampling method for TABLESAMPLE\n\n The tsm_system_time module provides the table sampling method SYSTEM_TIME, which can be used in the TABLESAMPLE clause of a SELECT command.\n\n This table sampling method accepts a...",
+  "verdict": "drop",
+  "filter": "duplicate",
+  "reason": "98% the same as a page already kept. Almost the same page twice (rows vs time).",
+  "raw_sha1": "71491d4db6122d1a5f589dc39260bc5ab3cdc827",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/postgres.jsonl",
+   "id": "postgres-0000368"
+  },
+  "pair_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/postgres.jsonl",
+   "id": "postgres-0000367"
+  },
+  "pair_sha1": "c5f36f8d5450bf5df3bdb08d6369c4313b181390",
+  "similarity": 98
+ },
+ {
+  "id": "d2",
+  "source": "Docs page pair",
+  "text": "\"asynchat\" --- Asynchronous socket command/response handler\n***********************************************************\n\nDeprecated since version 3.6, removed in version 3.12.\n\nThis module is no longer part of the Python standard library. It was\nr...\n--- later copy ---\n\"asyncore\" --- Asynchronous socket handler\n******************************************\n\nDeprecated since version 3.6, removed in version 3.12.\n\nThis module is no longer part of the Python standard library. It was\nremoved in Python 3.12 after being...",
+  "verdict": "drop",
+  "filter": "duplicate",
+  "reason": "86% the same as a page already kept. Two docs pages with the same text.",
+  "raw_sha1": "7e0813c0589818b2eb90d15407fb776c141e9b34",
+  "raw_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/python_docs.jsonl",
+   "id": "python_docs-0000191"
+  },
+  "pair_ref": {
+   "kind": "jsonl",
+   "file": "data/v4/raw/python_docs.jsonl",
+   "id": "python_docs-0000170"
+  },
+  "pair_sha1": "ebf1ed34b0940622c3fcb8df607d11d54d5e6929",
+  "similarity": 86
+ },
+ {
+  "id": "e1",
+  "source": "Coding Q&A (OASST)",
+  "text": "Q: bubble sort list of int in python\nA: Here's a Python function to sort a list of integers using the bubble sort algorithm:\n\ndef bubble_sort(arr):\n    n = len(arr)\n    for i in range(n):\n        for j in range(0, n - i - 1):\n            if arr[j] > arr[j + 1]:\n                arr[j], arr[j + 1] = arr[j + 1], arr[j]\n    return arr\n\nThe function takes a list arr as input and sorts it in-place (i.e., the input list is modified by the function). The outer loop iterates n times, where n is the length of the list. The inner loop iterates over the elements...",
+  "verdict": "drop",
+  "filter": "decontam",
+  "reason": "Same code as one of my coding tests. Keeping it = studying the exam.",
+  "raw_sha1": "420b92298920185a1dc96970bb490021b1949e72",
+  "raw_ref": {
+   "kind": "sft_row",
+   "file": "data/v7/sft/train.jsonl",
+   "row": 22883
+  }
+ },
+ {
+  "id": "e2",
+  "source": "Coding Q&A (OASST)",
+  "text": "Q: How do I check if a number is a power of two?\nA: Here are a few ways to check if a number is a power of two:\n1. Use bitwise and operator:\n```python\ndef is_power_of_two(n):\n    return n > 0 and (n & (n - 1)) == 0\n```\nThis works by subtracting 1 from n, which clears the least significant bit. If n is a power of 2, then n & (n-1) will be 0. Otherwise, it will be non-zero.\n2. Check if there is only one bit set:\n```python\ndef is_power_of_two(n):\n    return n > 0 and bin(n).count('1') == 1\n```\nThis converts the number to binary using bin(n) and then coun...",
+  "verdict": "drop",
+  "filter": "decontam",
+  "reason": "Contains the answer to one of my test questions. Dropped.",
+  "raw_sha1": "53495662fd832a721dd54db97fee46f5b3402f26",
+  "raw_ref": {
+   "kind": "sft_row",
+   "file": "data/v7/sft/train.jsonl",
+   "row": 26617
+  }
+ }
+]
