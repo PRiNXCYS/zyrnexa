@@ -1,6 +1,6 @@
 # ZYRNEXA 9 "Habagat" — design
 
-Status: DRAFT v2 for Prince's approval · 2026-12-12 (v1 = open-base fine-tune, replaced)
+Status: APPROVED v2 · 2026-12-12 (v1 = open-base fine-tune, replaced)
 
 ## Intent and why
 
@@ -15,7 +15,7 @@ The V8 → V9 pair is also an experiment worth publishing: same family and build
 and without AI-written training data. "Does AI-written data make a from-scratch model
 smarter?" — YouTube storyline + a short paper (arXiv unlocks research grants).
 
-Success = beats GPT-3.5 and Codex on HumanEval-class coding tests, clearly beats V8 on our
+Success = clearly beats Phi-1, GPT-3.5 and Codex on HumanEval-class coding tests, clearly beats V8 on our
 coding + security exams, runs fast on Prince's laptop, and Prince uses it for real work.
 
 ## Goals
@@ -29,7 +29,9 @@ coding + security exams, runs fast on Prince's laptop, and Prince uses it for re
 - **Release 2 (agent):** reads/edits files, runs code and tests in a sandbox, fixes its own
   mistakes.
 - **Targets (exams, decontaminated):**
-  - HumanEval: beat GPT-3.5 (48.1%) and Codex-12B (28.8%); stretch: beat Phi-1 (50.6%).
+  - HumanEval: **≥60%**, i.e. clearly beat Phi-1 (50.6%), GPT-3.5 (48.1%) and
+    Codex-12B (28.8%); stretch **≥70%**. Ambitious for ~3B own weights; RL with verified
+    rewards (stage 4) is the main lever.
   - MBPP+, LiveCodeBench: beat V8 and same-size open models we can run.
   - Security: beat V8 and same-size open models on secure-coding, CWE/CVE and CTF tests.
 - Runs on the laptop (4-bit ≈ 2 GB) and ideally in the browser like V6.
@@ -61,7 +63,8 @@ coding + security exams, runs fast on Prince's laptop, and Prince uses it for re
 ## Constraints
 
 - TPU: 20 h/week free Kaggle TPU, used by V8 until V8 finishes (~April 2027 on free quota;
-  sooner if TRC approves). V9 pretraining starts when V8 ends.
+  sooner if TRC approves). **Habagat training starts the moment V8 ends** (Prince's call);
+  no Lite/early variant. Prince is looking for ways to finish V8 faster.
 - GPU: 30 h/week Kaggle, shared with competitions — usable for data generation/checking.
 - Grants pending: Inference.net (API credits for teacher models), CloudRift (GPU), TRC.
 - No credit card. Laptop: i5-8365U, 16 GB RAM, no GPU.
