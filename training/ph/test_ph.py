@@ -7,6 +7,9 @@ import pytest  # noqa: E402
 
 import languages  # noqa: E402
 import licences  # noqa: E402
+import probe_ebible  # noqa: E402
+
+FIX = Path(__file__).resolve().parent / "fixtures" / "translations_sample.csv"
 
 
 def test_language_list_covers_country():
@@ -31,3 +34,11 @@ def test_canonical_aliases():
 ])
 def test_classify_licence(text, want):
     assert licences.classify_licence(text) == want
+
+
+def test_parse_ebible_fixture():
+    es = {e.translation_id: e for e in probe_ebible.parse_translations_csv(FIX.read_text("utf-8"))}
+    assert es["hil"].iso3 == "hil" and es["hil"].licence_class == "ok"
+    assert es["yka"].licence_class == "nd"
+    assert es["eng-web"].licence_class == "ok" and es["eng-web"].nt_books == 27
+    assert es["abp"].licence_class == "unknown"  # "WBT Verbatim" = copy-only, excluded
