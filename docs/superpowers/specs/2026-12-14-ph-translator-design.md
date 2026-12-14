@@ -52,8 +52,10 @@ English is in every wave.
 | C. New encoder-decoder (translation-style) model | translation-native; but new architecture + new trainer, weaker on messy requests | rejected: new stack for little gain |
 
 ## The model (builder's starting point; sizes to confirm by a speed bench)
-- Decoder-only, V-series architecture family (reuse model code/trainer), roughly 150-250M parameters, context
-  1024 tokens.
+- **Runs in the visitor's browser** (Prince, 2026-12-14), next to ZYRNEXA's browser chat
+  (onnxruntime-web, as V6 chat). ZYRNEXA is Prince's own project, not Bizoft/PKC. So: ~150M parameters
+  target (fast download + usable speed on ordinary laptops/phones), hard ceiling set by a browser load/speed
+  test. Decoder-only, V-series architecture family (reuse model code/trainer), context 1024 tokens.
 - New BPE tokenizer trained on a balanced mix of Philippine languages + English + a small code slice, so code
   tokens survive intact. Vocabulary size decided by a tokenizer comparison (bytes/token per language), as done
   for V8.
