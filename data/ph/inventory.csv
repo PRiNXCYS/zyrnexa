@@ -158,7 +158,7 @@ tbk,Calamian Tagbanwa,long_tail,0,,tbk
 tbl,Tboli,long_tail,0,,tblNT
 tbw,Aborlan Tagbanwa,long_tail,0,,
 tdy,Tadyawan,long_tail,0,,
-tgl,Tagalog,major,50960,tglulb,
+tgl,Tagalog,major,50961,tglulb,
 tgn,Tandaganon,long_tail,0,,
 tgt,Central Tagbanwa,long_tail,0,,
 tis,Masadiit Itneg,long_tail,0,,
@@ -173,3 +173,5 @@ xnn,Applai Kankanaey,long_tail,0,,xnn
 xsb,Sambal,long_tail,0,,xsb
 yka,Yakan,long_tail,0,,yka
 yog,Yogad,long_tail,0,,
+cps,Capiznon,long_tail,0,,
+bnc,Central Bontok,long_tail,0,,

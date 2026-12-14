@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 import gzip
+import http.client
 import io
+import os
 import json
 import re
 import sys
@@ -31,8 +33,29 @@ def parse_vpl(text: str) -> dict[tuple[str, int, int], str]:
 
 
 def align(src: dict, eng: dict) -> list[dict]:
-    return [{"ref": f"{b} {c}:{v}", "src": src[(b, c, v)], "en": eng[(b, c, v)]}
-            for (b, c, v) in src if (b, c, v) in eng]
+    """Pair shared refs. A source verse whose next English verse is missing in the source is a
+    merged verse (holds two verses' text), so it is dropped rather than mis-paired."""
+    out = []
+    for (b, c, v) in src:
+        if (b, c, v) not in eng:
+            continue
+        if (b, c, v + 1) in eng and (b, c, v + 1) not in src:
+            continue
+        out.append({"ref": f"{b} {c}:{v}", "src": src[(b, c, v)], "en": eng[(b, c, v)]})
+    return out
+
+
+def write_pairs(out: Path, iso3: str, tid: str, pairs: list[dict]) -> None:
+    """Write via a temp file so a crash never leaves a partial file that looks done."""
+    tmp = out.with_name(out.name + ".tmp")
+    try:
+        with gzip.open(tmp, "wt", encoding="utf-8") as g:
+            for rec in pairs:
+                g.write(json.dumps({"lang": iso3, "source": f"ebible:{tid}", **rec}, ensure_ascii=False) + "\n")
+        os.replace(tmp, out)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
 
 
 def fetch(tid: str, dest: Path) -> Path | None:
@@ -46,9 +69,11 @@ def fetch(tid: str, dest: Path) -> Path | None:
             z = zipfile.ZipFile(io.BytesIO(r.read()))
         name = next(n for n in z.namelist() if n.endswith("_vpl.txt"))
         dest.mkdir(parents=True, exist_ok=True)
-        out.write_text(z.read(name).decode("utf-8-sig"), encoding="utf-8")
+        tmp = out.with_name(out.name + ".tmp")
+        tmp.write_text(z.read(name).decode("utf-8-sig"), encoding="utf-8")
+        os.replace(tmp, out)
         return out
-    except (OSError, zipfile.BadZipFile, StopIteration) as e:
+    except (OSError, http.client.HTTPException, UnicodeDecodeError, zipfile.BadZipFile, StopIteration) as e:
         print(f"skip {tid}: {e}")
         return None
 
@@ -69,9 +94,7 @@ def main() -> None:
         if p is None:
             continue
         pairs = align(parse_vpl(p.read_text("utf-8")), eng)
-        with gzip.open(out, "wt", encoding="utf-8") as g:
-            for rec in pairs:
-                g.write(json.dumps({"lang": iso3, "source": f"ebible:{tid}", **rec}, ensure_ascii=False) + "\n")
+        write_pairs(out, iso3, tid, pairs)
         print(f"{iso3} {tid}: {len(pairs)} pairs")
 
 

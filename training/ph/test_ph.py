@@ -95,3 +95,46 @@ def test_fetch_returns_none_on_network_error(tmp_path, monkeypatch):
         raise OSError("offline")
     monkeypatch.setattr(fetch_ebible.urllib.request, "urlopen", boom)
     assert fetch_ebible.fetch("hil", tmp_path) is None
+
+
+@pytest.mark.parametrize("text", [
+    "Creative Commons Attribution Non-Commercial Share Alike",
+    "Creative Commons Attribution-Non-Commercial-ShareAlike",
+    "Creative Commons Attribution Non-Commercial No-Derivatives",
+    "Attribution-No-Derivatives 4.0",
+    "Public Domain (but not for commercial use)",
+])
+def test_hyphenated_restrictions_never_ok(text):
+    assert licences.classify_licence(text) != "ok"
+
+
+def test_align_drops_merged_verse():
+    # real eBible form: merged verse sits on the first ref, the next ref is missing
+    src = {("GEN", 1, 17): "17 and 18 together", ("GEN", 1, 19): "c"}
+    eng = {("GEN", 1, 17): "a", ("GEN", 1, 18): "b", ("GEN", 1, 19): "c"}
+    assert [p["ref"] for p in fetch_ebible.align(src, eng)] == ["GEN 1:19"]
+
+
+def test_fetch_skips_incomplete_read(tmp_path, monkeypatch):
+    import http.client
+
+    def cut(*a, **k):
+        raise http.client.IncompleteRead(b"partial")
+    monkeypatch.setattr(fetch_ebible.urllib.request, "urlopen", cut)
+    assert fetch_ebible.fetch("hil", tmp_path) is None
+
+
+def test_write_pairs_is_atomic(tmp_path, monkeypatch):
+    out = tmp_path / "x.jsonl.gz"
+
+    def boom(*a, **k):
+        raise KeyboardInterrupt
+    monkeypatch.setattr(fetch_ebible.json, "dumps", boom)
+    with pytest.raises(KeyboardInterrupt):
+        fetch_ebible.write_pairs(out, "ceb", "t", [{"ref": "GEN 1:1", "src": "a", "en": "b"}])
+    assert not out.exists()
+
+
+def test_language_list_has_known_gaps_filled():
+    codes = {l.iso3 for l in languages.load_languages()}
+    assert {"cps", "bnc"} <= codes
