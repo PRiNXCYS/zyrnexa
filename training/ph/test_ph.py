@@ -10,6 +10,7 @@ import licences  # noqa: E402
 import probe_ebible  # noqa: E402
 import probe_wikipedia  # noqa: E402
 import inventory  # noqa: E402
+import fetch_ebible  # noqa: E402
 from languages import Language  # noqa: E402
 from probe_ebible import EbibleEntry  # noqa: E402
 
@@ -71,3 +72,26 @@ def test_inventory_keeps_every_language_and_splits_licences():
     rows = {r.iso3: r for r in inventory.build_inventory(langs, {"hil": 0}, bib)}
     assert set(rows) == {"hil", "yka", "zzz"} and rows["zzz"].tier == "long_tail"
     assert "hil" in rows["hil"].bibles_ok and "yka" in rows["yka"].bibles_excluded
+
+
+def test_parse_vpl_skips_ranges_and_empty():
+    v = fetch_ebible.parse_vpl("GEN 1:1 Sa sinugdan\nGEN 1:2-3 merged\nGEN 1:4 \nJHN 3:16 Kay\n")
+    assert v == {("GEN", 1, 1): "Sa sinugdan", ("JHN", 3, 16): "Kay"}
+
+
+def test_parse_vpl_fixture_file():
+    v = fetch_ebible.parse_vpl((Path(__file__).resolve().parent / "fixtures" / "vpl_sample.txt").read_text("utf-8"))
+    assert set(v) == {("GEN", 1, 1), ("JHN", 3, 16)}
+
+
+def test_align_only_shared_refs():
+    src = {("GEN", 1, 1): "a", ("GEN", 1, 2): "b"}
+    eng = {("GEN", 1, 1): "In the beginning"}
+    assert fetch_ebible.align(src, eng) == [{"ref": "GEN 1:1", "src": "a", "en": "In the beginning"}]
+
+
+def test_fetch_returns_none_on_network_error(tmp_path, monkeypatch):
+    def boom(*a, **k):
+        raise OSError("offline")
+    monkeypatch.setattr(fetch_ebible.urllib.request, "urlopen", boom)
+    assert fetch_ebible.fetch("hil", tmp_path) is None
