@@ -38,11 +38,24 @@ Makata) on Filipino languages.
   English term.
 - Training data we are not allowed to use (licence/terms unchecked), or test sets leaking into training.
 
-## Languages (waves)
-1. Tagalog/Filipino, Cebuano/Bisaya (most data, most speakers; Prince reads Bisaya = human check).
-2. Hiligaynon, Ilocano, Waray, Bikol (Central), Kapampangan.
-3. Maranao, Maguindanaon, Tausug (scarcest data; hybrid data + native-speaker checks matter most).
-English is in every wave.
+## Languages: ALL Philippine languages (Prince, 2026-12-14)
+Goal = every living Philippine language: Ethnologue lists ~175 living indigenous languages (the count varies
+by edition; KWF counts 135). Coverage is decided by **licence-clean data per language**, built in tiers:
+1. **Major** (~10, most of the population): Tagalog/Filipino, Cebuano/Bisaya, Ilocano, Hiligaynon, Waray,
+   Central Bikol, Kapampangan, Pangasinan, Maranao, Maguindanaon, Tausug. Full quality target.
+2. **Mid** (languages with a Bible/NT or other open texts, dictionaries, some web text): translated in both
+   directions, quality reported per language.
+3. **Long tail** (little or no usable data): language ID + best effort, relying on transfer from related
+   Philippine languages (one Austronesian family, shared grammar); when unsure the agent says so and offers to
+   continue in Filipino/English. Never invents confident translations.
+- First build step = a **language inventory**: every language (ISO 639-3 code) with its data sources, licences
+  and token counts. That table sets each language's tier.
+- Licences: use public-domain / CC BY / CC BY-SA and similar. **Exclude NoDerivatives and NonCommercial texts**
+  (e.g. some eBible portions) from training. Attribution list kept in the repo.
+- English is in every pair. Native-speaker checks: Prince for Bisaya; community feedback later (a "fix this
+  translation" button in the browser page) for the rest.
+- Capacity note: ~150M parameters spread over many related languages; the speed/size bench and per-language
+  scores decide whether the browser model needs to grow.
 
 ## Approaches considered
 | Approach | Trade-off | Decision |
