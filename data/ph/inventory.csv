@@ -1,0 +1,175 @@
+iso3,name,tier,wiki_articles,bibles_ok,bibles_excluded
+abc,Ambala,long_tail,0,abc,
+abd,Manide,long_tail,0,,
+abp,Abellen,long_tail,0,,abp
+abx,Abaknon,long_tail,0,,abx
+agk,Inagta Partido,long_tail,0,,
+agn,Agutaynen,long_tail,0,,agn
+agt,Cagayan Agta,long_tail,0,,agt
+agv,Sinauna,long_tail,0,,
+agy,Southern Alta,long_tail,0,,
+agz,Mount Iriga Agta,long_tail,0,,
+akl,Aklanon,long_tail,0,,
+alj,Alangan,long_tail,0,,
+apf,Paranan Agta,long_tail,0,,
+aqn,Northern Alta,long_tail,0,,
+atd,Ata Manobo,long_tail,0,,atdNT
+atk,Ati,long_tail,0,,
+atl,Mount Iraya Agta,long_tail,0,,
+atm,Ata,long_tail,0,,
+atp,Pudtol Atta,long_tail,0,,
+att,Pamplona Atta,long_tail,0,,att
+atz,Arta,long_tail,0,,
+ays,Sorsogon Ayta,long_tail,0,,
+ayt,Mariveleño,long_tail,0,,
+azt,Faire Atta,long_tail,0,,
+bcl,Central Bikol,major,22919,,
+bfx,Bantayanon,long_tail,0,,
+bgi,Klata,long_tail,0,,
+bgs,Tagabawa,long_tail,0,,bgs
+bjx,Banao Itneg,long_tail,0,,
+bkd,Binukid,long_tail,0,,bkd
+bks,Northern Sorsogon,long_tail,0,,
+bku,Buhid,long_tail,0,,
+bln,Southern Catanduanes Bikol,long_tail,0,,
+blw,Balangao,long_tail,0,,blw
+blx,Mag-indi,long_tail,0,,blx
+bnj,Eastern Tawbuid,long_tail,0,,
+bno,Bantoanon,long_tail,0,,bno
+bpr,Koronadal Blaan,long_tail,0,,bpr
+bps,Sarangani Blaan,long_tail,0,,bps
+btn,Ratagnon,long_tail,0,,
+bto,Rinconada Bikol,long_tail,0,,
+btw,Butuanon,long_tail,0,,
+bvy,Baybay,long_tail,0,,
+bya,Ibatag,long_tail,0,,
+cbk,Chavacano,long_tail,2875,,cbk
+cbw,Kinabalian,long_tail,0,,
+ceb,Cebuano,major,6116372,cebocb cebulb,
+cgc,Kagayanen,long_tail,0,,cgc
+clu,Caluyanon,long_tail,0,,clu
+cts,Pandan Bikol,long_tail,0,,
+cyo,Cuyonon,long_tail,0,,
+daw,Davawenyo,long_tail,0,,
+dgc,Dumagat Agta,long_tail,0,,dgc
+due,Umiray Dumaget,long_tail,0,,due
+dul,Inagta Alabat,long_tail,0,,
+duo,Dupaningan Agta,long_tail,0,,duo
+duy,Dicamay Agta,long_tail,0,,
+dyg,Villa Viciosa Agta,long_tail,0,,
+ebk,Finallig,long_tail,0,,ebk
+esy,Eskayan,long_tail,0,,
+fbl,West Albay Bikol,long_tail,0,,
+gad,Gaddang,long_tail,0,,
+gdg,Ga'dang,long_tail,0,,gdg
+hil,Hiligaynon,major,0,hil,
+hnn,Hanunó'o,long_tail,0,,
+ibg,Ibanag,long_tail,0,,
+ibl,Ibaloi,long_tail,0,,ibl
+ifa,Amganad,long_tail,0,,ifa
+ifb,Batad,long_tail,0,,ifb
+ifk,Tuwali,long_tail,0,,ifk
+ifu,Mayoyao,long_tail,0,,ifu
+ify,Keley-I Kallahan,long_tail,0,,ify
+ilk,Bugkalot,long_tail,0,,
+ilo,Ilocano,major,15528,iloulb,
+ilp,Iranun,long_tail,0,,
+inn,Isinai,long_tail,0,,
+iry,Iraya,long_tail,0,,
+isd,Isnag,long_tail,0,,isd
+itb,Binongan Itneg,long_tail,0,,
+iti,Inlaod Itneg,long_tail,0,,
+itt,Maeng Itneg,long_tail,0,,
+itv,Itawis,long_tail,0,,
+ity,Moyadan Itneg,long_tail,0,,
+ivb,Ibatan,long_tail,0,,ivb
+ivv,Ivatan,long_tail,0,,ivv
+iwk,I-Wak,long_tail,0,,
+kak,Kayapa Kallahan,long_tail,0,,
+kkg,Mabaka Valley Kalinga,long_tail,0,,
+klg,Tagakaulo,mid,0,klg,
+kll,Kagan Kalagan,long_tail,0,,
+kmd,Majukayang Kalinga,long_tail,0,,
+kmk,Limos Kalinga,long_tail,0,,kmk
+kml,Tanudan Kalinga,long_tail,0,,
+knb,Lubuagan Kalinga,long_tail,0,,
+kne,Kankanaey,long_tail,0,,kne
+kqe,Kalagan,long_tail,0,,kqe kqew
+krj,Karay-a,long_tail,0,,krj
+ksc,Southern Kalinga,long_tail,0,,ksc
+ksn,Kasiguranin,long_tail,0,,
+ktq,Katabangan,long_tail,0,,
+kyb,Kalinga Butbut,long_tail,0,,kyb
+kyj,Karaw,long_tail,0,,
+kyk,Kamayo,long_tail,0,,
+kyn,Karolanos,long_tail,0,,
+laa,Southern Subanen,long_tail,0,,
+lbk,Finontok,long_tail,0,,lbk
+lbl,Libon Bikol,long_tail,0,,
+loc,Onhan,long_tail,0,,
+mba,Higaonon,long_tail,0,,
+mbb,Western Bukidnon Manobo,long_tail,0,,mbbOT
+mbd,Dibabawon Manobo,long_tail,0,,did mbd
+mbi,Ilianen,long_tail,0,,mbi
+mbs,Sarangani,long_tail,0,,mbs
+mbt,Matigsalug,long_tail,0,,mbtNT
+mdh,Maguindanao,major,0,,
+mkx,Kinamigin,long_tail,0,,
+mmn,Mamanwa,long_tail,0,,mmn
+mqk,Rajah Kabunsuwan Manobo,long_tail,0,,
+mrw,Maranao,major,0,,
+mry,Mandaya,long_tail,0,,
+msb,Masbateño,long_tail,0,,msb
+msk,Mansaka,long_tail,0,,msk
+msm,Agusan Manobo,long_tail,0,,msmNT
+mta,Cotabato Manobo,long_tail,0,,mta
+mtw,Magahat,long_tail,0,,
+obk,Southern Bontok,long_tail,0,,
+obo,Obo,long_tail,0,,oboNT
+pag,Pangasinan,major,2655,,
+pam,Kapampangan,major,10222,,
+plc,Central Palawano,long_tail,0,,
+plv,Southwest Palawano,long_tail,0,,
+plw,Brooke's Point Palawano,long_tail,0,,plw
+prf,Paranan,long_tail,0,,prfNT
+prh,Forohanon,long_tail,0,,
+pwm,Molbog,long_tail,0,,
+rbk,Sinadanga,long_tail,0,,
+rbl,Miraya Bikol,long_tail,0,,
+rol,Romblomanon,long_tail,0,,rol
+sbl,Botolan,long_tail,0,,sbl
+sfe,Eastern Subanen,long_tail,0,,
+sgb,Mag-antsi,long_tail,0,,sgb
+sgd,Surigaonon,long_tail,0,,
+sjm,Mapun,long_tail,0,,
+skn,Kolibugan Subanen,long_tail,0,,
+slm,Pangutaran Sama,long_tail,0,,slm
+smk,Bolinao,long_tail,0,,smkNT
+sml,Central Sama,long_tail,0,,sml
+snl,Sangil,long_tail,0,,
+srg,Sulod,long_tail,0,,
+srv,South Sorsoganon,long_tail,0,,
+ssb,Southern Sama,long_tail,0,,
+sse,Balangingih Sama,long_tail,0,,
+stb,Northern Subanen,long_tail,0,,stb
+suc,Western Subanon,long_tail,0,,suc
+syb,Central Subanen,long_tail,0,,syb
+tbk,Calamian Tagbanwa,long_tail,0,,tbk
+tbl,Tboli,long_tail,0,,tblNT
+tbw,Aborlan Tagbanwa,long_tail,0,,
+tdy,Tadyawan,long_tail,0,,
+tgl,Tagalog,major,50960,tglulb,
+tgn,Tandaganon,long_tail,0,,
+tgt,Central Tagbanwa,long_tail,0,,
+tis,Masadiit Itneg,long_tail,0,,
+tiu,Adasen,long_tail,0,,
+tiy,Teduray,long_tail,0,,tiy
+tsg,Tausug,major,0,,tsg
+twb,Western Tawbuid,long_tail,0,,
+ubl,Buhi Bikol,long_tail,0,,
+vbk,Southwestern Bontok,long_tail,0,,
+war,Waray,major,1267105,,
+xnn,Applai Kankanaey,long_tail,0,,xnn
+xsb,Sambal,long_tail,0,,xsb
+yka,Yakan,long_tail,0,,yka
+yog,Yogad,long_tail,0,,

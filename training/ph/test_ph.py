@@ -9,6 +9,9 @@ import languages  # noqa: E402
 import licences  # noqa: E402
 import probe_ebible  # noqa: E402
 import probe_wikipedia  # noqa: E402
+import inventory  # noqa: E402
+from languages import Language  # noqa: E402
+from probe_ebible import EbibleEntry  # noqa: E402
 
 import json  # noqa: E402
 
@@ -52,3 +55,19 @@ def test_sitematrix_and_codes():
     codes = probe_wikipedia.parse_sitematrix(json.loads(FIX_SM.read_text("utf-8")))
     assert "tl" in codes and "ceb" in codes and "closedwiki" not in codes
     assert probe_wikipedia.wiki_iso3("tl") == "tgl" and probe_wikipedia.wiki_iso3("cbk-zam") == "cbk"
+
+
+def test_assign_tier():
+    nt = EbibleEntry("x", "xxx", "t", "CC BY 4.0", "ok", 27, 0)
+    assert inventory.assign_tier(True, 0, []) == "major"
+    assert inventory.assign_tier(False, 0, [nt]) == "mid"
+    assert inventory.assign_tier(False, 6000, []) == "mid"
+    assert inventory.assign_tier(False, 100, []) == "long_tail"
+
+
+def test_inventory_keeps_every_language_and_splits_licences():
+    langs = [Language("hil", "Hiligaynon", True), Language("yka", "Yakan", False), Language("zzz", "None", False)]
+    bib = probe_ebible.parse_translations_csv(FIX.read_text("utf-8"))
+    rows = {r.iso3: r for r in inventory.build_inventory(langs, {"hil": 0}, bib)}
+    assert set(rows) == {"hil", "yka", "zzz"} and rows["zzz"].tier == "long_tail"
+    assert "hil" in rows["hil"].bibles_ok and "yka" in rows["yka"].bibles_excluded
