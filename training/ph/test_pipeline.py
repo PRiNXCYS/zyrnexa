@@ -57,3 +57,8 @@ def test_vocab_from_tokenizer_file_matches_loaded(tmp_path):
     path = tmp_path / "tok.json"
     tok.save(path)
     assert train_ph.vocab_of(str(path)) == tok.vocab_size
+
+
+def test_source_weights_favour_translation():
+    assert prepare_ph.P.weight("bible_pairs") == 3.0 and prepare_ph.P.weight("bible_lid") == 2.0
+    assert prepare_ph.P.weight("enwiki") == 0.5 and prepare_ph.P.weight("wiki_tgl") == 1.0

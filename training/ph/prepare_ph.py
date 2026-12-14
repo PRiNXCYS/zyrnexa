@@ -26,7 +26,15 @@ def work_special(item):
     return out
 
 
+WEIGHTS = {"bible_pairs": 3.0, "bible_lid": 2.0, "wiki_lid": 2.0, "enwiki": 0.5}
+
+
+def weight(src: str) -> float:
+    return WEIGHTS.get(src, 1.0)
+
+
 P._work = work_special
+P.weight = weight
 
 if __name__ == "__main__":
     sys.exit(P.main())
