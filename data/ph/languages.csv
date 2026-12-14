@@ -1,0 +1,176 @@
+# source: Wikidata SPARQL (ISO 639-3 P220; country/indigenous-to Philippines Q928; instance of language), 2026-12-14. Dropped non-indigenous (cmn eng spa nan), sign language psp, macro bik (alias of bcl).
+iso3,name,major
+abc,Ambala,0
+abd,Manide,0
+abp,Abellen,0
+abx,Abaknon,0
+agk,Inagta Partido,0
+agn,Agutaynen,0
+agt,Cagayan Agta,0
+agv,Sinauna,0
+agy,Southern Alta,0
+agz,Mount Iriga Agta,0
+akl,Aklanon,0
+alj,Alangan,0
+apf,Paranan Agta,0
+aqn,Northern Alta,0
+atd,Ata Manobo,0
+atk,Ati,0
+atl,Mount Iraya Agta,0
+atm,Ata,0
+atp,Pudtol Atta,0
+att,Pamplona Atta,0
+atz,Arta,0
+ays,Sorsogon Ayta,0
+ayt,Mariveleño,0
+azt,Faire Atta,0
+bcl,Central Bikol,1
+bfx,Bantayanon,0
+bgi,Klata,0
+bgs,Tagabawa,0
+bjx,Banao Itneg,0
+bkd,Binukid,0
+bks,Northern Sorsogon,0
+bku,Buhid,0
+bln,Southern Catanduanes Bikol,0
+blw,Balangao,0
+blx,Mag-indi,0
+bnj,Eastern Tawbuid,0
+bno,Bantoanon,0
+bpr,Koronadal Blaan,0
+bps,Sarangani Blaan,0
+btn,Ratagnon,0
+bto,Rinconada Bikol,0
+btw,Butuanon,0
+bvy,Baybay,0
+bya,Ibatag,0
+cbk,Chavacano,0
+cbw,Kinabalian,0
+ceb,Cebuano,1
+cgc,Kagayanen,0
+clu,Caluyanon,0
+cts,Pandan Bikol,0
+cyo,Cuyonon,0
+daw,Davawenyo,0
+dgc,Dumagat Agta,0
+due,Umiray Dumaget,0
+dul,Inagta Alabat,0
+duo,Dupaningan Agta,0
+duy,Dicamay Agta,0
+dyg,Villa Viciosa Agta,0
+ebk,Finallig,0
+esy,Eskayan,0
+fbl,West Albay Bikol,0
+gad,Gaddang,0
+gdg,Ga'dang,0
+hil,Hiligaynon,1
+hnn,Hanunó'o,0
+ibg,Ibanag,0
+ibl,Ibaloi,0
+ifa,Amganad,0
+ifb,Batad,0
+ifk,Tuwali,0
+ifu,Mayoyao,0
+ify,Keley-I Kallahan,0
+ilk,Bugkalot,0
+ilo,Ilocano,1
+ilp,Iranun,0
+inn,Isinai,0
+iry,Iraya,0
+isd,Isnag,0
+itb,Binongan Itneg,0
+iti,Inlaod Itneg,0
+itt,Maeng Itneg,0
+itv,Itawis,0
+ity,Moyadan Itneg,0
+ivb,Ibatan,0
+ivv,Ivatan,0
+iwk,I-Wak,0
+kak,Kayapa Kallahan,0
+kkg,Mabaka Valley Kalinga,0
+klg,Tagakaulo,0
+kll,Kagan Kalagan,0
+kmd,Majukayang Kalinga,0
+kmk,Limos Kalinga,0
+kml,Tanudan Kalinga,0
+knb,Lubuagan Kalinga,0
+kne,Kankanaey,0
+kqe,Kalagan,0
+krj,Karay-a,0
+ksc,Southern Kalinga,0
+ksn,Kasiguranin,0
+ktq,Katabangan,0
+kyb,Kalinga Butbut,0
+kyj,Karaw,0
+kyk,Kamayo,0
+kyn,Karolanos,0
+laa,Southern Subanen,0
+lbk,Finontok,0
+lbl,Libon Bikol,0
+loc,Onhan,0
+mba,Higaonon,0
+mbb,Western Bukidnon Manobo,0
+mbd,Dibabawon Manobo,0
+mbi,Ilianen,0
+mbs,Sarangani,0
+mbt,Matigsalug,0
+mdh,Maguindanao,1
+mkx,Kinamigin,0
+mmn,Mamanwa,0
+mqk,Rajah Kabunsuwan Manobo,0
+mrw,Maranao,1
+mry,Mandaya,0
+msb,Masbateño,0
+msk,Mansaka,0
+msm,Agusan Manobo,0
+mta,Cotabato Manobo,0
+mtw,Magahat,0
+obk,Southern Bontok,0
+obo,Obo,0
+pag,Pangasinan,1
+pam,Kapampangan,1
+plc,Central Palawano,0
+plv,Southwest Palawano,0
+plw,Brooke's Point Palawano,0
+prf,Paranan,0
+prh,Forohanon,0
+pwm,Molbog,0
+rbk,Sinadanga,0
+rbl,Miraya Bikol,0
+rol,Romblomanon,0
+sbl,Botolan,0
+sfe,Eastern Subanen,0
+sgb,Mag-antsi,0
+sgd,Surigaonon,0
+sjm,Mapun,0
+skn,Kolibugan Subanen,0
+slm,Pangutaran Sama,0
+smk,Bolinao,0
+sml,Central Sama,0
+snl,Sangil,0
+srg,Sulod,0
+srv,South Sorsoganon,0
+ssb,Southern Sama,0
+sse,Balangingih Sama,0
+stb,Northern Subanen,0
+suc,Western Subanon,0
+syb,Central Subanen,0
+tbk,Calamian Tagbanwa,0
+tbl,Tboli,0
+tbw,Aborlan Tagbanwa,0
+tdy,Tadyawan,0
+tgl,Tagalog,1
+tgn,Tandaganon,0
+tgt,Central Tagbanwa,0
+tis,Masadiit Itneg,0
+tiu,Adasen,0
+tiy,Teduray,0
+tsg,Tausug,1
+twb,Western Tawbuid,0
+ubl,Buhi Bikol,0
+vbk,Southwestern Bontok,0
+war,Waray,1
+xnn,Applai Kankanaey,0
+xsb,Sambal,0
+yka,Yakan,0
+yog,Yogad,0
