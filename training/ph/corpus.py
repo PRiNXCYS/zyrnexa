@@ -36,16 +36,27 @@ _CAP = re.compile(r"\b[A-Z\u00c0-\u00de][\w'\-]*")
 _NUM = re.compile(r"\d+")
 
 
+# Stock phrases of Lsjbot (mass-generated Cebuano/Waray geography + species stubs)
+BOT_MARKERS = ("Nahimutang ni sa", "ngalan niining mga mosunod", "Una ning gihulagway", "Kaliwatan sa",
+               "Matang sa", "Ang klima ", "kasarangang giiniton", "Gingsakopan ang", "Kondado ang",
+               "Lungsod ang", "Bukid ang", "Pulo ang", "Suba ang", "Lanaw ang", "lat -", "lat 0", "Barangay ang",
+               "An klima", "Ini nga species", "Waray hini subspecies", "in nahilalakip ha", "Ini nga",
+               "Henero sa", "maoy pangalan sa mga sumusunod", "Matang nga nahiubos") + tuple(f"lat {d}" for d in range(10))
+CAP_CHARS = 150e6  # per wiki edition
+
+
 class StubFilter:
     """Drops short articles and mass-produced bot stubs: articles whose opening (proper nouns and numbers
     blanked out) repeats more than max_per_shape times."""
 
-    def __init__(self, max_per_shape: int = 20, min_chars: int = 400) -> None:
-        self.max, self.min_chars = max_per_shape, min_chars
+    def __init__(self, max_per_shape: int = 20, min_chars: int = 400, bot_markers: tuple[str, ...] = ()) -> None:
+        self.max, self.min_chars, self.bot_markers = max_per_shape, min_chars, bot_markers
         self.shapes: collections.Counter = collections.Counter()
 
     def keep(self, text: str) -> bool:
         if len(text) < self.min_chars:
+            return False
+        if any(m in text for m in self.bot_markers):
             return False
         head = " ".join(_SENT.split(text.strip())[:2])
         shape = _NUM.sub("0", _CAP.sub("X", head)).lower()
@@ -158,14 +169,14 @@ def build_wiki() -> None:
     rng = random.Random(99)
     lid = RawWriter("wiki_lid")
     for code, iso3 in WIKIS.items():
-        w, filt = RawWriter(f"wiki_{iso3}"), StubFilter()
+        w, filt = RawWriter(f"wiki_{iso3}"), StubFilter(bot_markers=BOT_MARKERS if iso3 in ("ceb", "war") else ())
         n = WIKI_SHARDS.get(code, 1)
         for i in range(n):
             local = _fetch(WIKI_URL.format(code=code, i=i, n=n), RAW / "_dl" / f"{code}-{i}.parquet")
             for batch in pq.ParquetFile(local).iter_batches(batch_size=2000, columns=["title", "text"]):
                 d = batch.to_pydict()
                 for title, text in zip(d["title"], d["text"]):
-                    if filt.keep(text):
+                    if w.chars < CAP_CHARS and filt.keep(text):
                         w.add(text, lang=iso3, title=title)
                         if rng.random() < 0.05:
                             para = next((p for p in text.split("\n") if 80 <= len(p) <= 400), None)

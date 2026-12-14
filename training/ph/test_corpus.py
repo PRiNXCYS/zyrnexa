@@ -70,3 +70,10 @@ def test_add_placeholders_same_on_both_sides():
     s, e = corpus.add_placeholders("Kay", "For", random.Random(1), k=2)
     assert s.count("\u27e6") == e.count("\u27e6") == 2
     assert sorted(codespan.PLACEHOLDER.findall(s)) == sorted(codespan.PLACEHOLDER.findall(e))
+
+
+def test_bot_markers_drop_lsjbot_articles():
+    f = corpus.StubFilter(bot_markers=corpus.BOT_MARKERS)
+    bot = "Kondado ang Dukes County sa Tinipong Bansa. Nahimutang ni sa estado sa Massachusetts. " * 10
+    human = "Si Jose Rizal nagsulat og duha ka nobela nga nakapukaw sa nasod. " * 12
+    assert not f.keep(bot) and f.keep(human)
