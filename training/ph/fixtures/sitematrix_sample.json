@@ -1,0 +1,91 @@
+{
+ "sitematrix": {
+  "32": {
+   "code": "bcl",
+   "site": [
+    {
+     "url": "https://bcl.wikipedia.org",
+     "dbname": "bclwiki",
+     "code": "wiki"
+    },
+    {
+     "url": "https://bcl.wiktionary.org",
+     "dbname": "bclwiktionary",
+     "code": "wiktionary"
+    },
+    {
+     "url": "https://bcl.wikiquote.org",
+     "dbname": "bclwikiquote",
+     "code": "wikiquote"
+    },
+    {
+     "url": "https://bcl.wikisource.org",
+     "dbname": "bclwikisource",
+     "code": "wikisource"
+    }
+   ]
+  },
+  "54": {
+   "code": "cbk-zam",
+   "site": [
+    {
+     "url": "https://cbk-zam.wikipedia.org",
+     "dbname": "cbk_zamwiki",
+     "code": "wiki"
+    }
+   ]
+  },
+  "57": {
+   "code": "ceb",
+   "site": [
+    {
+     "url": "https://ceb.wikipedia.org",
+     "dbname": "cebwiki",
+     "code": "wiki"
+    }
+   ]
+  },
+  "330": {
+   "code": "tl",
+   "site": [
+    {
+     "url": "https://tl.wikipedia.org",
+     "dbname": "tlwiki",
+     "code": "wiki"
+    },
+    {
+     "url": "https://tl.wiktionary.org",
+     "dbname": "tlwiktionary",
+     "code": "wiktionary"
+    },
+    {
+     "url": "https://tl.wikibooks.org",
+     "dbname": "tlwikibooks",
+     "code": "wikibooks"
+    },
+    {
+     "url": "https://tl.wikiquote.org",
+     "dbname": "tlwikiquote",
+     "code": "wikiquote"
+    },
+    {
+     "url": "https://tl.wikisource.org",
+     "dbname": "tlwikisource",
+     "code": "wikisource"
+    }
+   ]
+  },
+  "9999": {
+   "code": "closedwiki",
+   "site": [
+    {
+     "code": "wiki",
+     "dbname": "closedwikiwiki",
+     "url": "https://closedwiki.wikipedia.org",
+     "closed": ""
+    }
+   ]
+  },
+  "count": 5
+ }
+}

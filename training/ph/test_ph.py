@@ -8,7 +8,11 @@ import pytest  # noqa: E402
 import languages  # noqa: E402
 import licences  # noqa: E402
 import probe_ebible  # noqa: E402
+import probe_wikipedia  # noqa: E402
 
+import json  # noqa: E402
+
+FIX_SM = Path(__file__).resolve().parent / "fixtures" / "sitematrix_sample.json"
 FIX = Path(__file__).resolve().parent / "fixtures" / "translations_sample.csv"
 
 
@@ -42,3 +46,9 @@ def test_parse_ebible_fixture():
     assert es["yka"].licence_class == "nd"
     assert es["eng-web"].licence_class == "ok" and es["eng-web"].nt_books == 27
     assert es["abp"].licence_class == "unknown"  # "WBT Verbatim" = copy-only, excluded
+
+
+def test_sitematrix_and_codes():
+    codes = probe_wikipedia.parse_sitematrix(json.loads(FIX_SM.read_text("utf-8")))
+    assert "tl" in codes and "ceb" in codes and "closedwiki" not in codes
+    assert probe_wikipedia.wiki_iso3("tl") == "tgl" and probe_wikipedia.wiki_iso3("cbk-zam") == "cbk"
