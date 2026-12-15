@@ -41,6 +41,26 @@ FIM_IDS = (FIM_PREFIX, FIM_MIDDLE, FIM_SUFFIX)
 
 
 # ---------------------------------------------------------------- data
+# (user_id, assistant_id) when --mask-prompt is on: no loss on <|user|>...<|assistant|> (the prompt),
+# only on what follows (the answer). Off by default, so V8 pretraining is unchanged.
+MASK_PROMPT: tuple[int, int] | None = None
+
+
+def prompt_mask(tokens: np.ndarray, user_id: int, asst_id: int) -> np.ndarray:
+    """True where a token is part of a prompt: from <|user|> through <|assistant|> (both included).
+    A window that starts inside a prompt (an <|assistant|> before any <|user|>) is prompt up to it."""
+    n = tokens.size
+    idx = np.arange(n)
+    last_user = np.maximum.accumulate(np.where(tokens == user_id, idx, -1))
+    last_asst = np.maximum.accumulate(np.where(tokens == asst_id, idx, -1))
+    before = np.concatenate([[-1], last_asst[:-1]])     # last <|assistant|> strictly before each position
+    mask = last_user > before
+    users, assts = np.flatnonzero(tokens == user_id), np.flatnonzero(tokens == asst_id)
+    if assts.size and (not users.size or assts[0] < users[0]):
+        mask[: assts[0] + 1] = True
+    return mask
+
+
 class TokenSource:
     """One source of one part: uint32 token stream + document offsets."""
 
@@ -57,6 +77,8 @@ class TokenSource:
         docs = torch.from_numpy((np.searchsorted(self.offsets, np.arange(start, start + ctx + 1), side="right") - 1).astype(np.int64))
         x, y = chunk[:-1], chunk[1:].clone()
         y[docs[1:] != docs[:-1]] = -100
+        if MASK_PROMPT is not None:
+            y[torch.from_numpy(prompt_mask(chunk.numpy(), *MASK_PROMPT)[1:])] = -100
         return x, y, docs[:-1]
 
     def window_fim(self, start: int, ctx: int, rng):
@@ -219,6 +241,16 @@ def lr_at(step, peak, warmup):
     return peak * min(1.0, (step + 1) / warmup)
 
 
+def anneal_factor(elapsed_s: float, budget_s: float, frac: float, floor: float) -> float:
+    """--anneal-frac: over the last `frac` of the time budget the LR falls linearly to `floor` x peak."""
+    if frac <= 0:
+        return 1.0
+    start = budget_s * (1 - frac)
+    if elapsed_s <= start:
+        return 1.0
+    return max(floor, 1 - (1 - floor) * (elapsed_s - start) / max(budget_s * frac, 1e-9))
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-roots", required=True)
@@ -239,6 +271,9 @@ def main() -> int:
     ap.add_argument("--max-steps", type=int, default=10**9)
     ap.add_argument("--time-budget-h", type=float, default=11.2)
     ap.add_argument("--seed", type=int, default=1234)
+    ap.add_argument("--mask-prompt", action="store_true", help="loss only after <|assistant|> in chat docs")
+    ap.add_argument("--anneal-frac", type=float, default=0.0, help="decay the LR over this last part of the time budget")
+    ap.add_argument("--anneal-min", type=float, default=0.1, help="LR floor at the end of the anneal (x peak)")
     ap.add_argument("--tmp-dir", default="", help="write checkpoints here first (Kaggle: /tmp, so the ~20 GB output never holds two)")
     a = ap.parse_args()
 
@@ -259,6 +294,10 @@ def main() -> int:
     amp = cuda
 
     tok = ZyrnexaTokenizerV8.load(Path(a.tokenizer))
+    global MASK_PROMPT
+    if a.mask_prompt:
+        from tokenizer_v8 import SPECIAL_TOKENS  # noqa: PLC0415
+        MASK_PROMPT = (SPECIAL_TOKENS["<|user|>"], SPECIAL_TOKENS["<|assistant|>"])
     cfg: ZyrnexaConfigV8 = PRESETS[a.preset]
     if a.preset == "tiny":  # local smoke test on real data: real vocab, tiny body
         cfg = ZyrnexaConfigV8(**{**cfg.to_dict(), "vocab_size": tok.vocab_size, "context_length": max(cfg.context_length, a.ctx)})
@@ -299,7 +338,8 @@ def main() -> int:
     vb = val_batches(val_src, a.ctx, a.val_per_source)
     tokens_per_step = a.ctx * a.micro_batch * a.grad_accum
     log({"event": "start", "step": step, "optimizer": opt_name, "tokens_per_step": tokens_per_step,
-         "params": model.num_parameters(), "preset": a.preset, "ctx": a.ctx})
+         "params": model.num_parameters(), "preset": a.preset, "ctx": a.ctx,
+         "mask_prompt": MASK_PROMPT is not None, "anneal_frac": a.anneal_frac})
 
     def save(tag="latest"):
         state = {"model": model.state_dict(), "optimizer": opt.state_dict(), "optimizer_name": opt_name,
@@ -315,7 +355,7 @@ def main() -> int:
     budget_s = a.time_budget_h * 3600
     t_last = time.time()
     while step < a.max_steps:
-        lr = lr_at(step, a.lr, a.warmup)
+        lr = lr_at(step, a.lr, a.warmup) * anneal_factor(time.time() - t0, budget_s, a.anneal_frac, a.anneal_min)
         for g in opt.param_groups:
             g["lr"] = lr
         opt.zero_grad(set_to_none=True)

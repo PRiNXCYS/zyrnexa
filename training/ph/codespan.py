@@ -11,7 +11,7 @@ _SPAN = re.compile(
     r"|https?://[^\s<>\"']+"                       # URL
     r"|\b(?:CVE-\d{4}-\d{4,}|CWE-\d+|GHSA(?:-[\w]{4}){3})\b"
     r"|(?:[A-Za-z]:)?(?:[\w.-]+[/\\])+[\w.-]+"     # path (has a slash)
-    r"|--?[A-Za-z][\w-]*(?==|\s|$)"                # CLI flag
+    r"|(?<![\w-])--?[A-Za-z][\w-]*(?==|\s|$)"     # CLI flag (start of a word: not mother-in-law)
     r"|\b\w+\(\)"                                  # call()
     r"|\b[A-Za-z_]\w*_\w+\b"                       # snake_case
     r"|\b[a-z]+[A-Z]\w*\b",                        # camelCase
