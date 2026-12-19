@@ -110,7 +110,7 @@ The 1B model is where genuinely useful coding help starts. That's why P1's data 
 - Scaling the model before scaling the data.
 
 ## 6. RESUME HERE (updated 2026-11-19 afternoon)
-**User did:** accepted bigcode/the-stack-dedup terms; HF read token saved at C:/Users/User/.secrets/hf_token.txt and as Kaggle secret `HF_TOKEN` (a duplicate " HF_TOKEN" with a leading space also exists, harmless). The token was pasted in chat once, so rotate it after the pipeline finishes. The optional GPU check was declined.
+**User did:** accepted bigcode/the-stack-dedup terms; HF read token saved in a local secrets file and as Kaggle secret `HF_TOKEN` (a duplicate " HF_TOKEN" with a leading space also exists, harmless). The token was pasted in chat once, so rotate it after the pipeline finishes. The optional GPU check was declined.
 
 **Built + tested locally (all on 1% dry runs in work/v6_dry, nothing in data/v6 yet):**
 - `training/v6/filters_v6.py`: licence allow-list (deny-only copyleft for The Stack), code quality filter, secret/PII scrub, own MinHash LSH (uint32 sigs), 13-gram decontamination (ignores mostly-numeric eval n-grams; real contamination rate 2/8000). Tests: `tools/test_filters_v6.py` ALL PASS.

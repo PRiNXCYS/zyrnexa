@@ -86,6 +86,6 @@ Order: V7 champion -> chat-tuned V7 + feedback site (V8) -> two-computer DiLoCo 
 | B | **Honest AI**: calibrated confidence + "I don't know" when unsure (abstain on low confidence) | V7 chat SFT / V8 | measure calibration (ECE) on held-out QA; refusal must not hurt correct answers |
 | C | **Infinite memory**: searchable notebook the model reads/writes (retrieval over trusted docs + past chats) | V7 index, V8 write-memory | links to the Retrieval row; memory = untrusted input, guard against injection |
 | D | **AI immune system**: detect prompt injection, hidden instructions in pages, jailbreak attempts | V8 security edition (Agyu) | human-written / programmatically generated attack examples, never outside-AI text |
-| E | **ZYRNEXA Vision**: small image encoder trained from scratch; first use = reading GCash/bank receipts for the PKC fraud guard | V8+ | own data only; receipts need consent + redaction |
-| F | **ZYRNEXA-AJ**: fine-tune on the user's own code (PKC, SCRAPFALL, fCC projects) to code in his style | after V7 | user's own repos only; never commit secrets/.env into the dataset |
+| E | **ZYRNEXA Vision**: small image encoder trained from scratch; first use = reading payment receipts for a fraud check | V8+ | own data only; receipts need consent + redaction |
+| F | **ZYRNEXA-AJ**: fine-tune on the user's own code (SCRAPFALL, fCC and other own projects) to code in AJ's style | after V7 | user's own repos only; never commit secrets/.env into the dataset |
 | G | **Skill library**: the model saves working solved functions as reusable tools and calls them later (Voyager-style) | V8-V9 (with agent harness) | only keep skills that pass tests |

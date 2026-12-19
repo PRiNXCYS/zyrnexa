@@ -69,7 +69,7 @@ no Kaggle competition texts, no "non-commercial" content, no benchmark test sets
 | ~5% | Math | OpenWebMath |
 | ~5% | Wikipedia | English Wikipedia (have) |
 | ~5% | Stack Exchange Q&A | 13 sites (have) + physics, chemistry, math, electronics |
-| small | Prince's own repos | PKC, SCRAPFALL, fCC projects (secrets/.env removed) |
+| small | Prince's own repos | SCRAPFALL, fCC and other own projects (secrets/.env removed) |
 
 ### Quality pipeline (what makes it "most promising", applied to every source)
 1. Licence filter (permissive only) and opt-out lists.

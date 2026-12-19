@@ -71,7 +71,8 @@ if len(manifests) != NPARTS:
 tok = glob.glob(os.path.join(INPUT, "**", "tokenizer_v8_128k_g3.json"), recursive=True)
 if not tok:
     sys.exit("tokenizer_v8_128k_g3.json not found: attach zyrnexa-v8-tok-128g")
-prev = sorted(glob.glob(os.path.join(INPUT, "**", "checkpoints", "v8", "latest.pt"), recursive=True))
+prev = sorted(set(glob.glob(os.path.join(INPUT, "**", "checkpoints", "v8", "latest.pt"), recursive=True)
+                  + glob.glob(os.path.join(INPUT, "**", "*colab-ckpt*", "**", "latest.pt"), recursive=True)))  # Colab sessions
 print("attached checkpoints:", prev, flush=True)
 if not prev:
     sys.exit("no latest.pt in the inputs: attach the previous session")
@@ -132,6 +133,7 @@ def main() -> int:
     ap.add_argument("--session", type=int, required=True)
     ap.add_argument("--prev", required=True, help="comma list of kernels whose output holds checkpoints/v8/latest.pt")
     ap.add_argument("--user", default="princeajcuyos")
+    ap.add_argument("--prev-datasets", default="", help="comma list of datasets holding latest.pt (Colab: <user>/zyrnexa-v8-colab-ckpt)")
     ap.add_argument("--ladder", default="16x4,8x8", help="global micro-batch x grad-accum, tried in order on HBM OOM")
     ap.add_argument("--total-h", type=float, default=8.25, help="whole-session budget (Kaggle TPU limit is 9 h)")
     ap.add_argument("--extra", default="", help="extra train_v8_tpu.py args")
@@ -157,7 +159,7 @@ def main() -> int:
               [k for k in a.prev.split(",") if k]
     meta = {"id": kid, "title": kid.split("/")[1], "code_file": "run_v8_tpu.py", "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": True,
-            "enable_internet": True, "machine_shape": "TpuV5E8", "dataset_sources": [],
+            "enable_internet": True, "machine_shape": "TpuV5E8", "dataset_sources": [x for x in a.prev_datasets.split(",") if x],
             "kernel_sources": sources, "competition_sources": [], "model_sources": []}
     (d / "kernel-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(f"wrote {d}  ({len(src)/1e6:.2f} MB) inputs={len(sources)} ladder={ladder}")
