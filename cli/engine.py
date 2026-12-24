@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import sys
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterator
 
@@ -18,6 +17,7 @@ import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from cli.config import MODELS, Sampling, Stats, Step  # noqa: E402,F401
 from model.v5.model_v5 import ZyrnexaConfigV5, ZyrnexaModelV5, apply_rope  # noqa: E402
 from tokenizer.v6.tokenizer_v6 import ZyrnexaTokenizerV6  # noqa: E402
 
@@ -25,46 +25,46 @@ EOS, FIM_P, FIM_M, FIM_S = 3, 4, 5, 6
 USER, ASSISTANT, END = 8, 9, 10
 SPECIAL_MAX = 15  # ids 0..15 are special tokens
 
-MODELS = {  # name -> checkpoint path (relative to the ZYRNEXA folder)
-    "v6": "work/v6_final/zyrnexa/checkpoints/v6_125m/best.pt",
-    "v6-chat": "work/v6_chat/best.pt",
-}
 TOKENIZER = ROOT / "work/v6_prep_out/zyrnexa/tokenizer/v6/tokenizer_v6.json"
 
 
-@dataclass
-class Sampling:
-    temperature: float = 0.7
-    top_k: int = 50
-    top_p: float = 0.95
-    repetition_penalty: float = 1.1
-    max_new_tokens: int = 200
+def block_ends(prefix: str) -> Callable[[str], int | None]:
+    """If prefix ends with a header such as "def f():", a rule that finds where its block is over."""
+    header = next((ln for ln in reversed(prefix.splitlines()) if ln.strip()), "")
+    indent = len(header) - len(header.lstrip()) if header.rstrip().endswith(":") else None
 
+    def find(text: str) -> int | None:
+        if indent is None:
+            return None
+        pos = 0
+        lines = text.split("\n")
+        for k, ln in enumerate(lines[:-1]):  # only judge finished lines
+            if k > 0 and ln.strip() and len(ln) - len(ln.lstrip()) <= indent:
+                return pos
+            pos += len(ln) + 1
+        return None
 
-@dataclass
-class Stats:
-    prompt_tokens: int = 0
-    new_tokens: int = 0
-    seconds: float = 0.0
-    stop: str = ""
-
-    @property
-    def tok_per_s(self) -> float:
-        return self.new_tokens / self.seconds if self.seconds else 0.0
+    return find
 
 
 class Engine:
-    def __init__(self, checkpoint: str | Path, tokenizer: str | Path = TOKENIZER, threads: int | None = None):
+    def __init__(self, checkpoint: str | Path, tokenizer: str | Path = TOKENIZER, threads: int | None = None,
+                 on_step: Callable[[str, str], None] = lambda key, detail: None):
+        """on_step(key, detail) is called as each loading step finishes (keys: cli.config.LOAD_STEPS)."""
         if threads:
             torch.set_num_threads(threads)
+        on_step("engine", f"PyTorch {torch.__version__.split('+')[0]} · {torch.get_num_threads()} threads")
         path = Path(checkpoint)
         if not path.is_absolute():
             path = ROOT / path
         ck = torch.load(path, map_location="cpu", weights_only=True)
+        on_step("weights", f"{path.stat().st_size / 1e6:,.0f} MB")
         self.tok = ZyrnexaTokenizerV6.load(Path(tokenizer))
+        on_step("vocab", f"{ck['config']['vocab_size']:,} pieces")
         want = ck.get("tokenizer_sha256")
         if want and hashlib.sha256(Path(tokenizer).read_bytes()).hexdigest() != want:
             raise ValueError("tokenizer file does not match the one this checkpoint was trained with")
+        on_step("match", "fingerprints agree" if want else "no fingerprint stored")
         self.cfg = ZyrnexaConfigV5(**{**ck["config"], "dropout": 0.0, "gradient_checkpointing": False})
         self.model = ZyrnexaModelV5(self.cfg)
         self.model.load_state_dict(ck["model"])
@@ -73,6 +73,11 @@ class Engine:
         self.name = path.parent.name
         self.params = self.model.num_parameters()
         self.ctx = self.cfg.context_length
+        on_step("network", f"{self.params / 1e6:.0f}M parameters · {len(self.model.blocks)} layers")
+        st = Stats()  # a few throwaway words, so the first real answer starts at full speed
+        for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=8), stats=st):
+            pass
+        on_step("warm", f"{st.tok_per_s:.0f} tokens per second")
 
     # ---- model forward with a KV cache --------------------------------------------------------------
     @torch.no_grad()
@@ -126,6 +131,9 @@ class Engine:
             probs /= probs.sum()
         return int(torch.multinomial(probs, 1))
 
+    def _word(self, token: int) -> str:
+        return "<end>" if token <= SPECIAL_MAX else self.tok.decode([token])
+
     # ---- streaming generation -----------------------------------------------------------------------
     def stream(self, prompt: list[int], s: Sampling, stop_ids: set[int] | None = None,
                stop_text: Callable[[str], int | None] | None = None,
@@ -145,6 +153,8 @@ class Engine:
         shown = ""
         stats.stop = "length"
         for _ in range(max_new):
+            probs = torch.softmax(logits, -1)
+            best = torch.topk(probs, 5)
             nxt = self._pick(logits, seen, s)
             if nxt in stop_ids or nxt <= SPECIAL_MAX:
                 stats.stop = "end"
@@ -153,6 +163,8 @@ class Engine:
             seen.append(nxt)
             stats.new_tokens = len(out)
             text = self.tok.decode(out)
+            stats.steps.append(Step(self._word(nxt), float(probs[nxt]), [
+                (self._word(i), p) for i, p in zip(best.indices.tolist(), best.values.tolist())], len(text)))
             if stop_text:
                 cut = stop_text(text)
                 if cut is not None:
@@ -175,25 +187,32 @@ class Engine:
         stats.seconds = time.perf_counter() - t0
 
     # ---- modes --------------------------------------------------------------------------------------
-    def complete(self, text: str, s: Sampling, stats: Stats | None = None) -> Iterator[str]:
-        return self.stream(self.tok.encode(text), s, stats=stats)
+    def complete(self, text: str, s: Sampling, stats: Stats | None = None, written: str = "",
+                 one_block: bool = False) -> Iterator[str]:
+        """one_block: if text ends with a header such as "def f():", stop when that function is finished."""
+        ids = self.tok.encode(text + written)
+        if not one_block or not text.rstrip().endswith(":"):
+            return self.stream(ids, s, stats=stats)
+        block = block_ends(text)
 
-    def fill(self, prefix: str, suffix: str, s: Sampling, stats: Stats | None = None) -> Iterator[str]:
+        def stop(new: str) -> int | None:
+            cut = block(written + new)
+            return None if cut is None else max(0, cut - len(written))
+
+        return self.stream(ids, s, stop_text=stop, stats=stats)
+
+    def fill(self, prefix: str, suffix: str, s: Sampling, stats: Stats | None = None,
+             written: str = "") -> Iterator[str]:
         """Fill-in-the-middle. Training had no end-of-middle token, so stop when the model starts
-        repeating the suffix's first line, or after a blank-line gap."""
-        ids = [FIM_P, *self.tok.encode(prefix), FIM_S, *self.tok.encode(suffix), FIM_M]
+        repeating the suffix's first line, or after a blank-line gap. `written` is an earlier, unfinished answer to go on from."""
+        ids = [FIM_P, *self.tok.encode(prefix), FIM_S, *self.tok.encode(suffix), FIM_M, *self.tok.encode(written)]
         anchor = next((ln.strip() for ln in suffix.splitlines() if ln.strip()), "")
-        header = next((ln for ln in reversed(prefix.splitlines()) if ln.strip()), "")
-        block = len(header) - len(header.lstrip()) if header.rstrip().endswith(":") else None
+        block = block_ends(prefix)
 
         def stop(text: str) -> int | None:
-            if block is not None:  # filling a block body: stop when code steps back out of it
-                pos = 0
-                for k, ln in enumerate(text.split("\n")):
-                    done = k < text.count("\n")  # only judge finished lines
-                    if k > 0 and done and ln.strip() and len(ln) - len(ln.lstrip()) <= block:
-                        return pos
-                    pos += len(ln) + 1
+            cut = block(text)
+            if cut is not None:
+                return cut
             if anchor:
                 i = text.find(anchor)
                 if i >= 0:
@@ -201,12 +220,17 @@ class Engine:
             j = text.find("\n\n\n")
             return j + 1 if j >= 0 else None
 
-        return self.stream(ids, s, stop_text=stop, stats=stats)
+        def stop_new(text: str) -> int | None:
+            cut = stop(written + text)
+            return None if cut is None else max(0, cut - len(written))
 
-    def chat(self, messages: list[tuple[str, str]], s: Sampling, stats: Stats | None = None) -> Iterator[str]:
+        return self.stream(ids, s, stop_text=stop_new, stats=stats)
+
+    def chat(self, messages: list[tuple[str, str]], s: Sampling, stats: Stats | None = None,
+             written: str = "") -> Iterator[str]:
         """messages: [("user"|"assistant", text), ...] ending with a user turn."""
         ids: list[int] = []
         for role, text in messages:
             ids += [USER if role == "user" else ASSISTANT, *self.tok.encode(text), END]
-        ids.append(ASSISTANT)
+        ids += [ASSISTANT, *self.tok.encode(written)]
         return self.stream(ids, s, stop_ids={END}, stats=stats)

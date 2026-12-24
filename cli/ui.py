@@ -1,0 +1,508 @@
+"""How ZYRNEXA looks in the terminal: brand colours, logo, highlighted streaming, input box."""
+from __future__ import annotations
+
+import os
+import threading
+import time
+from dataclasses import dataclass, fields, replace
+
+from pygments.lexers import get_lexer_by_name, get_lexer_for_filename
+from pygments.style import Style as PygStyle
+from pygments.token import Comment, Error, Keyword, Name, Number, Operator, String, Token
+from pygments.util import ClassNotFound
+from rich.console import Console, Group
+from rich.live import Live
+from rich.syntax import PygmentsSyntaxTheme, Syntax
+from rich.style import Style
+from rich.text import Span, Text
+
+from cli.config import LOAD_STEPS, Stats
+
+
+@dataclass
+class Palette:
+    """The first theme is the ZYRNEXA site's palette."""
+    accent: str = "#d6b25e"
+    text: str = "#dfe3e8"
+    dim: str = "#a6adb7"
+    faint: str = "#69717c"
+    good: str = "#4fc28a"
+    info: str = "#7cc8f2"
+    warn: str = "#f0904a"
+    bright: str = "#fff6d8"
+    menu: str = "#171b21"
+    page: str = "#0d0f12"  # background of exported pages; the terminal keeps its own
+
+
+THEMES = {
+    "gold": (Palette(), "silver and gold, like the site"),
+    "ice": (Palette("#7cc8f2", "#e6f1f8", "#93a7b8", "#566878", "#7fe0d0", "#b7a6f5", "#f2a37c", "#ffffff",
+                    "#101820", "#0a1016"), "cold blues"),
+    "matrix": (Palette("#39e075", "#c9f7d6", "#7fb892", "#4a7058", "#a6f04a", "#5fe0c0", "#f0c04a", "#eafff0",
+                       "#0b1a10", "#050b07"), "green on black"),
+    "light": (Palette("#8a6412", "#22262c", "#59616b", "#7c848e", "#1b7a4b", "#1c5fa8", "#b04a10", "#c99a2e",
+                      "#eceef1", "#fbfbf9"), "for terminals with a light background"),
+}
+C = replace(THEMES["gold"][0])  # the live colours; set_theme changes them in place
+
+
+def set_theme(name: str) -> None:
+    for f in fields(Palette):
+        setattr(C, f.name, getattr(THEMES[name][0], f.name))
+
+
+def mode_color(mode: str) -> str:
+    return {"code": C.good, "chat": C.info}.get(mode, C.text)
+
+
+class TapeConsole(Console):
+    """A console that also keeps a clean copy of what stays on screen, for /export."""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.tape = Console(file=open(os.devnull, "w", encoding="utf-8"), record=True, force_terminal=True,
+                            color_system="truecolor", legacy_windows=False, highlight=False, width=self.width)
+
+    def print(self, *args, **kw):
+        super().print(*args, **kw)
+        self.tape.width = self.width
+        self.tape.print(*args, **kw)
+
+    def line(self, count: int = 1) -> None:  # rich calls this when a redrawn area closes: not part of the session
+        super().print("\n" * (count - 1))
+
+
+STOP_WORDS = {"end": "finished", "stop": "finished", "length": "reached /max",
+              "context": "context is full", "stopped": "stopped by you"}
+
+
+# ---- logo ---------------------------------------------------------------------------------------
+_BIG = {
+    "Z": "11111111 11111111 00000111 00001110 00011100 00111000 01110000 11100000 11111111 11111111",
+    "Y": "11000011 11100111 01100110 00111100 00011000 00011000 00011000 00011000 00011000 00011000",
+    "R": "11111100 11111110 11000111 11000011 11000111 11111110 11111100 11001110 11000111 11000011",
+    "N": "11000011 11100011 11110011 11110011 11011011 11011011 11001111 11001111 11000111 11000011",
+    "E": "11111111 11111111 11000000 11000000 11111100 11111100 11000000 11000000 11111111 11111111",
+    "X": "11000011 11100111 01100110 00111100 00011000 00011000 00111100 01100110 11100111 11000011",
+    "A": "00011000 00111100 00111100 01100110 01100110 11000011 11111111 11111111 11000011 11000011",
+}
+_SMALL = {
+    "Z": "11111 00011 00110 01100 11000 11111",
+    "Y": "11011 11011 01110 00100 00100 00100",
+    "R": "11110 11011 11011 11110 11011 11011",
+    "N": "11001 11101 11111 11111 11011 11001",
+    "E": "11111 11000 11110 11000 11000 11111",
+    "X": "11011 11011 01110 01110 11011 11011",
+    "A": "01110 11011 11011 11111 11011 11011",
+}
+Cell = tuple[str, str]  # a character and its style; an empty cell is (" ", "")
+
+
+def _mix(a: str, b: str, part: float) -> str:
+    pairs = [(int(a[i:i + 2], 16), int(b[i:i + 2], 16)) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * part):02x}" for x, y in pairs)
+
+
+def logo(width: int) -> list[list[Cell]]:
+    """The wordmark as a grid of cells, lit from above. Two pixel rows share one terminal row."""
+    font = _BIG if width >= 74 else _SMALL if width >= 46 else None
+    if font is None:
+        return [[(ch, f"bold {C.accent if ch in 'EX' else C.text}") for ch in "ZYRNEXA"]]
+    gap = 2 if font is _BIG else 1
+    tall = len(font["Z"].split())
+    pixels: list[list[str]] = []
+    for y in range(tall):
+        row: list[str] = []
+        for n, ch in enumerate("ZYRNEXA"):
+            top = C.accent if ch in "EX" else C.text
+            ink = _mix(_mix(top, C.bright, 0.35), _mix(top, C.faint, 0.75), y / (tall - 1))
+            row += [ink if bit == "1" else "" for bit in font[ch].split()[y]] + [""] * (gap if n < 6 else 0)
+        pixels.append(row)
+    grid = []
+    for upper, lower in zip(pixels[::2], pixels[1::2]):
+        grid.append([("▀", f"{a} on {b}") if a and b else ("▀", a) if a else ("▄", b) if b else (" ", "")
+                     for a, b in zip(upper, lower)])
+    return grid
+
+
+# ---- intro --------------------------------------------------------------------------------------
+class Intro:
+    """Random 0s and 1s settle into the wordmark, the way the model itself began as random numbers.
+    Under it one line fills up with the real loading steps. The model loads in a second thread
+    meanwhile, so the show fills the wait. Every frame has the same height, or redrawing would tear."""
+
+    NOISE = 0.5        # seconds of pure noise
+    DRAW = 2.0         # by then every cell has settled
+    SHINE_EVERY = 2.8  # after that a glint crosses the wordmark until the model is ready
+    TAGLINE = "built from zero · running on your CPU"
+
+    def __init__(self, width: int, animate: bool = True, with_logo: bool = True):
+        self.width, self.animate = width, animate
+        self.art = logo(width) if with_logo else []
+        self.done: dict[str, tuple[str, float]] = {}  # step -> (detail, seconds it took)
+        self.failed = self.ready = False
+        self.t0 = self.step_start = time.perf_counter()
+        self.took = 0.0
+
+    def step(self, key: str, detail: str) -> None:
+        now = time.perf_counter()
+        self.done[key] = (detail, now - self.step_start)
+        self.step_start = now
+
+    def _center(self, t: Text) -> Text:
+        t.truncate(max(1, self.width - 1), overflow="ellipsis")
+        pad = (self.width - t.cell_len) // 2 if self.art else 2
+        return Text.assemble(" " * max(0, min(pad, self.width - 1 - t.cell_len)), t)
+
+    @staticmethod
+    def _chance(x: int, y: int, tick: int) -> float:
+        n = (x * 73856093) ^ (y * 19349663) ^ (tick * 83492791)
+        n = (n ^ (n >> 13)) * 1274126177 & 0xFFFFFFFF
+        return ((n ^ (n >> 16)) & 0xFFFF) / 0xFFFF
+
+    def _logo(self, t: float) -> list[Text]:
+        rows = []
+        wide = len(self.art[0]) if self.art else 0
+        tick = int(t * 14)
+        glint = ((t - self.DRAW) % self.SHINE_EVERY) / 0.8 * (wide + 12) if t >= self.DRAW else -99
+        for y, cells in enumerate(self.art):
+            row = Text()
+            for x, (ch, style) in enumerate(cells):
+                if self.animate and t < self.DRAW:
+                    settles = self.NOISE + (self.DRAW - self.NOISE - 0.12) * (0.65 * x / wide + 0.35 * self._chance(x, y, 1))
+                    if t < settles:
+                        thick = min(1.0, 0.25 + t / self.NOISE)  # the noise swells first
+                        if self._chance(x, y, tick + 7) > thick * (0.85 if ch != " " else 0.55):
+                            row.append(" ")
+                        else:
+                            near = settles - t < 0.18
+                            row.append("01"[self._chance(y, x, tick) > 0.5], C.accent if near else
+                                       C.dim if ch != " " else C.faint)
+                        continue
+                    if t < settles + 0.12 and ch != " ":
+                        style = C.bright
+                elif self.animate and ch != " " and 0 <= glint - x - 2 * (len(self.art) - y) < 4:
+                    style = C.bright
+                row.append(ch, style)
+            rows.append(self._center(row))
+        return rows
+
+    def _tagline(self, t: float) -> Text:
+        shown = len(self.TAGLINE) if not self.animate else int(max(0.0, t - 1.0) / 0.9 * len(self.TAGLINE))
+        line = self._center(Text(self.TAGLINE, C.dim))  # centred as a whole, then revealed
+        pad = line.cell_len - min(len(self.TAGLINE), line.cell_len)
+        return line[:pad + shown] if shown else Text()
+
+    def _progress(self) -> list[Text]:
+        if self.ready:
+            size = self.done.get("network", ("", 0))[0]
+            return [Text(), self._center(Text.assemble(("✓ ready", f"bold {C.good}"), (f" in {self.took:.1f}s", C.dim),
+                                                       (f"  ·  {size}" if size else "", C.dim)))]
+        now = next((k for k, _ in LOAD_STEPS if k not in self.done), None)
+        part = 4 if self.width >= 40 else 2
+        bar = Text()
+        for key, _ in LOAD_STEPS:
+            pulse = int((time.perf_counter() - self.t0) * 8) % part if self.animate else -1
+            for i in range(part):
+                bar.append("━", C.accent if key in self.done else C.warn if key == now and self.failed else
+                           C.bright if key == now and i == pulse else C.faint)
+            bar.append(" ")
+        bar.right_crop(1)
+        label = dict(LOAD_STEPS).get(now, "")
+        done = len(self.done)
+        text = Text.assemble(("× " if self.failed else "", C.warn), (label, C.warn if self.failed else C.text),
+                             (f"  {min(done + 1, len(LOAD_STEPS))}/{len(LOAD_STEPS)}", C.faint))
+        return [self._center(bar), self._center(text)]
+
+    def __rich__(self) -> Group:
+        return self.frame(time.perf_counter() - self.t0)
+
+    def frame(self, t: float) -> Group:
+        head = [*self._logo(t), Text(), self._tagline(t), Text()] if self.art else []
+        return Group(*head, *self._progress())
+
+    def play(self, console: Console, load):
+        """Run load(on_step) while drawing. Returns its result, or raises its error."""
+        box: dict = {}
+
+        def work():
+            try:
+                box["result"] = load(self.step)
+            except BaseException as err:  # handed to the main thread below
+                box["error"] = err
+
+        worker = threading.Thread(target=work, daemon=True)
+        with Live(self, console=console, refresh_per_second=24) as live:
+            worker.start()
+            while worker.is_alive() or (self.animate and self.art and time.perf_counter() - self.t0 < self.DRAW):
+                time.sleep(0.03)
+            self.took = time.perf_counter() - self.t0
+            self.animate, self.failed = False, "error" in box
+            self.ready = not self.failed
+            live.refresh()
+        if isinstance(console, TapeConsole):
+            console.tape.print(self)
+        if "error" in box:
+            raise box["error"]
+        return box["result"]
+
+
+# ---- frames -------------------------------------------------------------------------------------
+def frame_width(console: Console) -> int:
+    return max(20, min(console.width - 2, 100))
+
+
+def frame_edge(width: int, corners: str, left: Text | None = None, right: Text | None = None) -> Text:
+    """The top or bottom of a frame, with words set into the line."""
+    left, right = left or Text(), right or Text()
+    room = width - 6
+    if left.cell_len + right.cell_len + 4 > room:
+        right = Text()
+        left = left.copy()
+        left.truncate(max(1, room - 2), overflow="ellipsis")
+    parts = [(f"{corners[0]}─", C.faint)]
+    used = 2
+    if left.cell_len:
+        parts += [" ", left, " "]
+        used += left.cell_len + 2
+    tail = right.cell_len + 2 if right.cell_len else 0
+    parts.append(("─" * max(0, width - used - tail - 1), C.faint))
+    if tail:
+        parts += [" ", right, " "]
+    parts.append((f"─{corners[1]}", C.faint))
+    return Text.assemble(*parts)
+
+
+def frame_row(width: int, row: Text) -> Text:
+    row = row.copy()
+    row.truncate(width - 2, overflow="ellipsis", pad=True)
+    return Text.assemble(("│", C.faint), " ", row, ("│", C.faint))
+
+
+class Box:
+    """A titled frame to print into: with Box(console, "Stats") as box: box.print(...)"""
+
+    def __init__(self, console: Console, title: str, right: str = ""):
+        self.console, self.width = console, frame_width(console)
+        self.title, self.right = title, right
+
+    def __enter__(self) -> Box:
+        self.console.print(frame_edge(self.width, "╭╮", Text(self.title, f"bold {C.accent}"), Text(self.right, C.dim)),
+                           soft_wrap=True)
+        return self
+
+    def print(self, what: str | Text = "") -> None:
+        t = Text.from_markup(what) if isinstance(what, str) else what
+        for part in t.split("\n", allow_blank=True):
+            rows = [part] if part.no_wrap else part.wrap(self.console, self.width - 4) or [Text()]
+            for row in rows:
+                self.console.print(frame_row(self.width, row), soft_wrap=True)
+
+    def __exit__(self, *_) -> None:
+        self.console.print(frame_edge(self.width, "╰╯"), soft_wrap=True)
+
+
+# ---- code colours -------------------------------------------------------------------------------
+def _theme() -> PygmentsSyntaxTheme:
+    return PygmentsSyntaxTheme(type("Brand", (PygStyle,), {"styles": {
+        Token: C.text,  # without a base colour rich falls back to black
+        Comment: f"italic {C.dim}", Keyword: C.accent, Operator.Word: C.accent, String: C.good, Number: C.warn,
+        Name.Function: C.info, Name.Class: f"bold {C.info}", Name.Decorator: C.info, Name.Builtin.Pseudo: f"italic {C.warn}", Name.Exception: C.warn, Name.Builtin: C.info,
+        Keyword.Constant: C.warn, Error: C.text,
+    }}))
+
+
+def lexer_for(filename: str | None):
+    opts = dict(stripnl=False, ensurenl=False)
+    try:
+        return get_lexer_for_filename(filename, **opts) if filename else get_lexer_by_name("python", **opts)
+    except ClassNotFound:
+        return get_lexer_by_name("text", **opts)
+
+
+# ---- streaming ----------------------------------------------------------------------------------
+class StreamView:
+    """Prints an answer as it is written. Finished lines go to the scrollback for good; only the line
+    being written and the frame's bottom edge are redrawn. A gold bar marks what the model wrote."""
+
+    def __init__(self, console: Console, stats: Stats, given: str = "", lexer=None, color: str = "",
+                 first_line: int | None = None, shade: bool = False, limit: int = 200, title: str = ""):
+        self.console, self.stats, self.shade = console, stats, shade
+        self.theme = _theme()
+        self.limit = limit  # the /max setting, for the progress bar
+        self.card = lexer is not None
+        self.width = frame_width(console)
+        self.title = title or (lexer.name.lower() if self.card else "text")
+        self.open_rows: list[Text] = []
+        self.given, self.text = given, given
+        self.lexer, self.color, self.first_line = lexer, color, first_line
+        self.done_lines = 0
+        self.t0 = time.perf_counter()
+
+    def _styled(self) -> list[Text]:
+        if self.lexer is not None:
+            t = Syntax("", self.lexer, theme=self.theme, background_color="default").highlight(self.text)
+            t.style = ""  # keep only the letters' colours: rich also sets a background, which would patch the card
+            t.spans = [Span(s.start, s.end, Style(color=s.style.color, bold=s.style.bold, italic=s.style.italic))
+                       for s in t.spans if isinstance(s.style, Style)]
+        else:
+            t = Text(self.text, self.color)
+            t.stylize(C.dim, 0, len(self.given))
+        if self.shade:
+            start = len(self.given)
+            for s in self.stats.steps:
+                if s.prob < 0.3:
+                    t.stylize(C.faint if s.prob < 0.1 else C.dim, start, len(self.given) + s.end)
+                start = len(self.given) + s.end
+        return list(t.split("\n", allow_blank=True))
+
+    def _row(self, i: int, line: Text) -> Text:
+        """Line i inside the frame, wrapped by hand so that every row keeps its edges."""
+        given = i < self.given.count("\n")
+        number = f"{(self.first_line or 1) + i:>3} " if self.card else ""
+        mark = Text.assemble((number, C.faint if given else C.dim), ("  " if given else "▎ ", C.accent))
+        line.expand_tabs(4)
+        rows = line.wrap(self.console, max(8, self.width - mark.cell_len - 5)) or [Text()]
+        rest = Text.assemble(" " * len(number), mark[len(number):])
+        return Text("\n").join(frame_row(self.width, Text.assemble(mark if k == 0 else rest, r))
+                               for k, r in enumerate(rows))
+
+    def _header(self) -> Text:
+        return frame_edge(self.width, "╭╮", Text(self.title, f"bold {C.accent}"), Text.assemble(("▎", C.accent), ("by ZYRNEXA", C.dim)))
+
+    def _status(self) -> Text:
+        """The bottom edge while writing: how far along it is."""
+        n, secs = self.stats.new_tokens, time.perf_counter() - self.t0
+        dots = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(secs * 12) % 10]
+        if not n:
+            return frame_edge(self.width, "╰╯", Text.assemble((dots, C.accent), (" reading your prompt", C.dim)))
+        full = min(12, round(12 * n / max(1, self.limit)))
+        return frame_edge(self.width, "╰╯", Text.assemble(
+            (dots, C.accent), (" writing ", C.dim), ("━" * full, C.accent), ("━" * (12 - full), C.faint), (f" {n} tokens", C.dim)),
+            Text("ctrl+c stops", C.dim))
+
+    def __rich__(self) -> Group:
+        return Group(*self.open_rows, self._status())
+
+    def _flush(self, live: Live, final: bool = False) -> None:
+        lines = self._styled()
+        finished = lines if final else lines[:-1]
+        # blank lines wait until something follows them, so an answer never ends in empty space
+        ready = max((i + 1 for i, ln in enumerate(finished) if ln.plain.strip()), default=0)
+        for i in range(self.done_lines, ready):
+            live.console.print(self._row(i, lines[i]), soft_wrap=True)
+        self.done_lines = max(self.done_lines, ready)
+        self.open_rows = [] if final else [self._row(i, lines[i]) for i in range(self.done_lines, len(lines))][-8:]
+        if final:
+            live.update(Text(), refresh=True)
+
+    def run(self, pieces) -> str:
+        self.console.print(self._header(), soft_wrap=True)
+        with Live(self, console=self.console, refresh_per_second=12, transient=True) as live:
+            try:
+                self._flush(live)
+                for p in pieces:
+                    self.text += p
+                    self._flush(live)
+            except KeyboardInterrupt:
+                self.stats.stop = "stopped"
+            self._flush(live, final=True)
+        self.stats.seconds = self.stats.seconds or time.perf_counter() - self.t0
+        self._footer()
+        return self.text[len(self.given):]
+
+    def _footer(self) -> None:
+        """The bottom edge when done: how it ended, then the numbers."""
+        st, stop = self.stats, self.stats.stop
+        mark, ink = {"end": ("✓", C.good), "stop": ("✓", C.good), "stopped": ("■", C.warn)}.get(stop, ("…", C.accent))
+        facts = [f"{st.new_tokens} tokens", f"{st.tok_per_s:.0f} tok/s", f"{st.seconds:.1f}s"]
+        if st.steps:
+            facts.append(f"{st.sure:.0%} sure")
+        self.console.print(frame_edge(self.width, "╰╯", Text(f"{mark} {STOP_WORDS.get(stop, stop)}", ink),
+                                      Text(" · ".join(facts), C.dim)), soft_wrap=True)
+        self.console.print(Text("  /more goes on · /retry tries again" if stop in ("length", "stopped") else
+                                "  /copy · /retry · /pick", C.faint))
+
+
+# ---- input box ----------------------------------------------------------------------------------
+PLACEHOLDER = {
+    "code": 'ask for code, or start it: "def is_prime(n):"',
+    "text": "start a sentence and ZYRNEXA continues it",
+    "chat": "ask a question",
+}
+
+
+def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, **kw):
+    """The input line: a frame while you type, live settings below, a command menu when you type /."""
+    from prompt_toolkit import PromptSession
+    from prompt_toolkit.application import get_app
+    from prompt_toolkit.completion import Completer, Completion, PathCompleter
+    from prompt_toolkit.document import Document
+    from prompt_toolkit.filters import Condition, is_done
+    from prompt_toolkit.history import FileHistory
+    from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.styles import DynamicStyle
+    from prompt_toolkit.styles import Style as PromptStyle
+
+    class Commands(Completer):
+        paths = PathCompleter(expanduser=True)
+
+        def get_completions(self, doc, event):
+            text = doc.text_before_cursor
+            if not text.startswith("/"):
+                return
+            cmd, space, arg = text.partition(" ")
+            if not space:
+                for usage, what in commands:
+                    name = usage.split()[0]
+                    if name.startswith(cmd):
+                        yield Completion(name, -len(cmd), display=usage, display_meta=what)
+            elif cmd in ("/complete", "/save", "/export"):
+                yield from self.paths.get_completions(Document(arg), event)
+            else:
+                for value, what in sess.choices(cmd):
+                    if value.startswith(arg):
+                        yield Completion(value, -len(arg), display_meta=what)
+
+    keys = KeyBindings()
+
+    @keys.add("s-tab")
+    def _(event):
+        sess.next_mode()
+
+    @keys.add("c-j")
+    @keys.add("escape", "enter")
+    def _(event):
+        event.current_buffer.insert_text("\n")
+
+    def message():
+        return [("class:prompt", " › ")]
+
+    def toolbar():
+        width = get_app().output.get_size().columns
+        left = [("", "  "), (f"bg:{mode_color(sess.mode)} fg:{C.page} bold", f" {sess.mode} "),
+                ("", f"  {sess.model_name} · temp {sess.s.temperature:g} · max {sess.s.max_new_tokens}")]
+        hint = "shift+tab mode · ctrl+j new line · /help "
+        gap = width - sum(len(t) for _, t in left) - len(hint) - 1
+        return left + [("class:hint", " " * gap + hint)] if gap >= 2 else left
+
+    style = DynamicStyle(lambda: PromptStyle.from_dict({
+        "frame.border": C.faint, "prompt": f"{C.accent} bold", "placeholder": C.faint, "hint": C.faint,
+        "bottom-toolbar": f"noreverse {C.dim}", "bottom-toolbar.text": f"noreverse {C.dim}",
+        "completion-menu.completion": f"bg:{C.menu} {C.text}",
+        "completion-menu.completion.current": f"noreverse bg:{C.accent} {C.page}",
+        "completion-menu.meta.completion": f"bg:{C.menu} {C.dim}",
+        "completion-menu.meta.completion.current": f"noreverse bg:{C.menu} {C.text}",
+        "scrollbar.background": f"bg:{C.menu}", "scrollbar.button": f"bg:{C.faint}",
+    }))
+    typing_command = Condition(lambda: get_app().current_buffer.text.startswith("/"))
+    ps = PromptSession(
+        message, history=FileHistory(history_file), completer=Commands(), key_bindings=keys, style=style,
+        # the box makes room for the menu only while a /command is typed
+        complete_while_typing=typing_command, reserve_space_for_menu=9, show_frame=~is_done, bottom_toolbar=toolbar,
+        prompt_continuation=lambda width, n, wrapped: "   ",
+        placeholder=lambda: [("class:placeholder", PLACEHOLDER[sess.mode])], **kw)
+    for w in ps.layout.find_all_windows():  # otherwise the frame stretches to the bottom of the window
+        if getattr(w.content, "buffer", None) is ps.default_buffer:
+            w.dont_extend_height = ~typing_command
+    return ps
