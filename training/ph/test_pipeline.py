@@ -60,5 +60,7 @@ def test_vocab_from_tokenizer_file_matches_loaded(tmp_path):
 
 
 def test_source_weights_favour_translation():
-    assert prepare_ph.P.weight("bible_pairs") == 3.0 and prepare_ph.P.weight("bible_lid") == 2.0
-    assert prepare_ph.P.weight("enwiki") == 0.5 and prepare_ph.P.weight("wiki_tgl") == 1.0
+    w = prepare_ph.P.weight
+    assert w("bible_pairs") == 1.5 and w("bible_lid") == 2.0 and w("opus_clean") == 2.0
+    assert w("enwiki") == 0.5 and w("wiki_tgl") == 1.0 and w("opus_nllb") == 0.7
+    assert w("opus_clean") > w("bible_pairs") > w("wiki_tgl") > w("opus_nllb")  # human pairs first, mined web pairs least

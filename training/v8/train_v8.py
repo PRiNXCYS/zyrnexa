@@ -241,6 +241,13 @@ def lr_at(step, peak, warmup):
     return peak * min(1.0, (step + 1) / warmup)
 
 
+def rewarm_from(step: int, resumed: bool, opt_loaded: bool) -> int:
+    """Resuming trained weights with a FRESH optimizer (state missing or from another optimizer, e.g. bitsandbytes
+    not installed this time): warm up again from the resume step. Adam's first steps move every weight by about lr,
+    which at full lr shakes a trained model. 0 = the normal schedule."""
+    return step if resumed and not opt_loaded else 0
+
+
 def anneal_factor(elapsed_s: float, budget_s: float, frac: float, floor: float) -> float:
     """--anneal-frac: over the last `frac` of the time budget the LR falls linearly to `floor` x peak."""
     if frac <= 0:
@@ -324,11 +331,16 @@ def main() -> int:
         print(f"resumed from {a.resume} at step {step}", flush=True)
     run = SplitModel(model, dev0, dev1, split=cfg.n_layers // 2)
     opt, opt_name = make_optimizer(model, a.lr, a.weight_decay)
+    opt_loaded = False
     if resume and resume.get("optimizer_name") == opt_name and "optimizer" in resume:
         try:
             opt.load_state_dict(resume["optimizer"])
+            opt_loaded = True
         except Exception as e:  # noqa: BLE001
             print(f"optimizer state not loaded ({e}); starting it fresh", flush=True)
+    warm_from = rewarm_from(step, resume is not None, opt_loaded)
+    if warm_from:
+        print(f"fresh optimizer on resumed weights: LR warms up again over {a.warmup} steps from step {step}", flush=True)
     scaler = torch.amp.GradScaler("cuda", enabled=amp)
     if resume and amp and "scaler" in resume:
         scaler.load_state_dict(resume["scaler"])
@@ -339,7 +351,7 @@ def main() -> int:
     tokens_per_step = a.ctx * a.micro_batch * a.grad_accum
     log({"event": "start", "step": step, "optimizer": opt_name, "tokens_per_step": tokens_per_step,
          "params": model.num_parameters(), "preset": a.preset, "ctx": a.ctx,
-         "mask_prompt": MASK_PROMPT is not None, "anneal_frac": a.anneal_frac})
+         "mask_prompt": MASK_PROMPT is not None, "anneal_frac": a.anneal_frac, "rewarm_from": warm_from})
 
     def save(tag="latest"):
         state = {"model": model.state_dict(), "optimizer": opt.state_dict(), "optimizer_name": opt_name,
@@ -355,7 +367,8 @@ def main() -> int:
     budget_s = a.time_budget_h * 3600
     t_last = time.time()
     while step < a.max_steps:
-        lr = lr_at(step, a.lr, a.warmup) * anneal_factor(time.time() - t0, budget_s, a.anneal_frac, a.anneal_min)
+        lr = lr_at(step - warm_from, a.lr, a.warmup) * anneal_factor(time.time() - t0, budget_s, a.anneal_frac,
+                                                                     a.anneal_min)
         for g in opt.param_groups:
             g["lr"] = lr
         opt.zero_grad(set_to_none=True)

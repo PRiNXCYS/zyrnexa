@@ -26,7 +26,8 @@ def work_special(item):
     return out
 
 
-WEIGHTS = {"bible_pairs": 3.0, "bible_lid": 2.0, "wiki_lid": 2.0, "enwiki": 0.5}
+WEIGHTS = {"bible_pairs": 1.5, "bible_lid": 2.0, "wiki_lid": 2.0, "enwiki": 0.5, "opus_clean": 2.0, "opus_nllb": 0.7,  # ph2: Bible down from 3.0 (s1-s3 learned Bible style)
+           "bt_en2ph": 1.3, "bt_ph2en": 1.3}  # ph3 back-translation: ~22% of what s6 samples (bt_dataset.py prints the exact weight)
 
 
 def weight(src: str) -> float:

@@ -64,3 +64,13 @@ def test_codespan_still_protects_flags():
     masked, spans = codespan.protect("Run ls -la and git log --oneline now")
     assert spans == ["-la", "--oneline"], spans
     assert codespan.restore(masked, spans) == "Run ls -la and git log --oneline now"
+
+
+def test_fresh_optimizer_on_resume_warms_up_again():
+    assert train_v8.rewarm_from(17712, resumed=True, opt_loaded=False) == 17712
+    assert train_v8.rewarm_from(17712, resumed=True, opt_loaded=True) == 0
+    assert train_v8.rewarm_from(0, resumed=False, opt_loaded=False) == 0
+    w = train_v8.rewarm_from(17712, True, False)
+    assert train_v8.lr_at(17712 - w, 6e-4, 300) == 6e-4 / 300          # first step after a fresh-optimizer resume
+    assert train_v8.lr_at(17712 + 299 - w, 6e-4, 300) == 6e-4          # full LR again after the warmup
+    assert train_v8.lr_at(17712, 6e-4, 300) == 6e-4                     # normal resume: no warmup
