@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass, fields, replace
@@ -11,7 +12,7 @@ from pygments.lexers import get_lexer_by_name, get_lexer_for_filename
 from pygments.style import Style as PygStyle
 from pygments.token import Comment, Error, Keyword, Name, Number, Operator, String, Token
 from pygments.util import ClassNotFound
-from rich.console import Console, Group
+from rich.console import Console, ConsoleDimensions, Group
 from rich.control import Control
 from rich.live import Live
 from rich.syntax import PygmentsSyntaxTheme, Syntax
@@ -57,6 +58,34 @@ def mode_color(mode: str) -> str:
     return {"code": C.good, "chat": C.info}.get(mode, C.text)
 
 
+COLUMN = 100  # everything lives in one column of at most this width, in the middle of the window
+
+
+class _Indented:
+    """A stream that starts every line `margin()` spaces in. Escape codes pass through untouched, so
+    areas that rich redraws in place stay in the column too."""
+
+    PARTS = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|[\r\n]|[^\x1b\r\n]+|\x1b")
+
+    def __init__(self, stream, margin: Callable[[], int]):
+        self.stream, self.margin, self.fresh = stream, margin, True
+
+    def write(self, text: str) -> int:
+        out = []
+        for part in self.PARTS.findall(text):
+            if part in "\r\n":
+                self.fresh = True
+            elif self.fresh and part[0] != "\x1b":
+                out.append(" " * self.margin())
+                self.fresh = False
+            out.append(part)
+        self.stream.write("".join(out))
+        return len(text)
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+
+
 class TapeConsole(Console):
     """A console that also keeps a clean copy of what stays on screen, for /export."""
 
@@ -64,6 +93,25 @@ class TapeConsole(Console):
         super().__init__(**kw)
         self.tape = Console(file=open(os.devnull, "w", encoding="utf-8"), record=True, force_terminal=True,
                             color_system="truecolor", legacy_windows=False, highlight=False, width=self.width)
+
+    centered = False
+
+    def center(self) -> None:
+        """From now on, stay in the middle column of the window."""
+        self.centered = True
+        self.file = _Indented(self.file, self.margin)
+
+    def margin(self) -> int:
+        return max(0, (Console.size.fget(self).width - COLUMN) // 2) if self.centered else 0
+
+    @property
+    def size(self):
+        real = Console.size.fget(self)
+        return ConsoleDimensions(min(real.width, COLUMN), real.height) if self.centered else real
+
+    @size.setter
+    def size(self, new) -> None:
+        Console.size.fset(self, new)
 
     def print(self, *args, **kw):
         super().print(*args, **kw)
@@ -90,6 +138,8 @@ def take_over(console: Console) -> Callable[[], None]:
         buf = ctypes.create_unicode_buffer(1024)
         if ctypes.windll.kernel32.GetConsoleTitleW(buf, 1024):
             old = buf.value
+    if isinstance(console, TapeConsole):
+        console.center()
     console.file.write("\n" * console.height)
     console.file.flush()
     console.control(Control.home())
@@ -347,7 +397,8 @@ class StreamView:
     being written and the frame's bottom edge are redrawn. A gold bar marks what the model wrote."""
 
     def __init__(self, console: Console, stats: Stats, given: str = "", lexer=None, color: str = "",
-                 first_line: int | None = None, shade: bool = False, limit: int = 200, title: str = ""):
+                 first_line: int | None = None, shade: bool = False, limit: int = 200, title: str = "", hint: bool = True):
+        self.hint = hint  # suggest what to do next under the answer
         self.console, self.stats, self.shade = console, stats, shade
         self.theme = _theme()
         self.limit = limit  # the /max setting, for the progress bar
@@ -441,6 +492,8 @@ class StreamView:
             facts.append(f"{st.sure:.0%} sure")
         self.console.print(frame_edge(self.width, "╰╯", Text(f"{mark} {STOP_WORDS.get(stop, stop)}", ink),
                                       Text(" · ".join(facts), C.dim)), soft_wrap=True)
+        if not self.hint:
+            return
         self.console.print(Text("  /more goes on · /retry tries again" if stop in ("length", "stopped") else
                                 "  /copy · /retry · /pick", C.faint))
 
@@ -453,7 +506,7 @@ PLACEHOLDER = {
 }
 
 
-def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, **kw):
+def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, console: Console, **kw):
     """The input line: a frame while you type, live settings below, a command menu when you type /."""
     from prompt_toolkit import PromptSession
     from prompt_toolkit.application import get_app
@@ -462,6 +515,7 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, **kw):
     from prompt_toolkit.filters import Condition, is_done
     from prompt_toolkit.history import FileHistory
     from prompt_toolkit.key_binding import KeyBindings
+    from prompt_toolkit.layout import Dimension, HSplit, VSplit, Window
     from prompt_toolkit.styles import DynamicStyle
     from prompt_toolkit.styles import Style as PromptStyle
 
@@ -500,10 +554,10 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, **kw):
         return [("class:prompt", " › ")]
 
     def toolbar():
-        width = get_app().output.get_size().columns
+        width = console.width - 1
         left = [("", "  "), (f"bg:{mode_color(sess.mode)} fg:{C.page} bold", f" {sess.mode} "),
                 ("", f"  {sess.model_name} · temp {sess.s.temperature:g} · max {sess.s.max_new_tokens}")]
-        hint = "shift+tab mode · ctrl+j new line · /help "
+        hint = "/ for commands  "
         gap = width - sum(len(t) for _, t in left) - len(hint) - 1
         return left + [("class:hint", " " * gap + hint)] if gap >= 2 else left
 
@@ -526,4 +580,10 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, **kw):
     for w in ps.layout.find_all_windows():  # otherwise the frame stretches to the bottom of the window
         if getattr(w.content, "buffer", None) is ps.default_buffer:
             w.dont_extend_height = ~typing_command
+    # the same middle column as the answers
+    ps.layout.container = VSplit([
+        Window(width=lambda: Dimension.exact(console.margin()), dont_extend_height=True),
+        HSplit([ps.layout.container], width=lambda: Dimension.exact(console.width - 1)),
+        Window(dont_extend_height=True),
+    ])
     return ps

@@ -105,7 +105,7 @@ class Job:
 def ask_user(question: str) -> str:
     from prompt_toolkit import prompt
     try:
-        return prompt(question).strip().lower()
+        return prompt(" " * console.margin() + question).strip().lower()
     except (KeyboardInterrupt, EOFError):
         return ""
 
@@ -185,8 +185,16 @@ class Session:
                 box.print(f"[{C.text}]Start some code or a sentence and I continue it.[/]")
                 box.print(f"[{C.dim}]I'm a base model: I don't follow instructions yet.[/]")
             box.print()
-            box.print(f"[{C.accent}]/examples[/] [{C.dim}]things to try[/]   [{C.accent}]/demo[/] [{C.dim}]watch a tour[/]   "
-                      f"[{C.accent}]/help[/] [{C.dim}]all commands[/]")
+            half = (box.width - 4) // 2
+            for left, right in [(("/examples", "things to try"), ("shift+tab", "switch mode")),
+                                (("/demo", "watch a tour"), ("ctrl+j", "new line")),
+                                (("/help", "all commands"), ("ctrl+c", "stop writing"))]:
+                if half >= 26:  # two tidy columns, or one after the other in a narrow window
+                    extras.line(box, (f"{left[0]:<11}", C.accent), (f"{left[1]:<{half - 11}}", C.dim),
+                                (f"{right[0]:<11}", C.accent), (right[1], C.dim))
+                else:
+                    extras.line(box, (f"{left[0]:<11}", C.accent), (left[1], C.dim))
+            box.print()
             left = extras.next_start(self.settings["tried"]) if self.settings else ""
             if left:
                 box.print(f"[{C.dim}]Next to try:[/] [{C.text}]{escape(left)}[/] "
@@ -227,7 +235,7 @@ class Session:
                 box.print(f"[{style}]{mark} {value:<9}[/] [{C.dim}]{what}[/]")
 
     # ---- generation -----------------------------------------------------------------------------
-    def run(self, job: Job, more: bool = False, hot: bool = False) -> None:
+    def run(self, job: Job, more: bool = False, hot: bool = False, hint: bool = True) -> None:
         """Write the job's answer to the terminal; Ctrl+C stops early. more: go on from job.answer."""
         written = job.answer if more else ""
         s = replace(self.s, temperature=self.s.temperature or 0.7) if hot else self.s
@@ -243,7 +251,7 @@ class Session:
             lexer = None if job.language == "" else ui.lexer_for(job.language)
             color = C.info if job.kind == "chat" else ""
             new = ui.StreamView(console, st, echo, lexer, color, first, self.shade,
-                                s.max_new_tokens, job.title).run(pieces)
+                                s.max_new_tokens, job.title, hint).run(pieces)
             if st.stop == "stop":  # the blank lines before the next function are not part of this one
                 new = new.rstrip() + "\n" if new.strip() else new
         else:  # piped or redirected: plain text only
@@ -312,7 +320,7 @@ class Session:
         made: list[Job] = []
         for i in range(1, 4):
             job = replace(base, answer="", title=f"version {i} of 3")
-            self.run(job, hot=True)
+            self.run(job, hot=True, hint=False)
             if job.answer.strip():
                 made.append(job)
             else:
@@ -536,7 +544,7 @@ def copy_text(text: str) -> bool:
 
 
 def interactive(sess: Session) -> None:
-    ps = ui.make_prompt(sess, HELP, str(Path.home() / ".zyrnexa_history"))
+    ps = ui.make_prompt(sess, HELP, str(Path.home() / ".zyrnexa_history"), console)
     sess.info()
     while True:
         try:
@@ -575,7 +583,8 @@ def main(argv: list[str] | None = None) -> None:
     if settings:
         ui.set_theme(settings["theme"])
         give_back = ui.take_over(console)
-        console.print()
+        # in a tall window the start screen sits a little above the middle
+        console.print("\n" * max(0, (console.height - 28) // 3) if console.is_terminal else "")
         roomy = console.is_terminal and console.height >= 16  # a frame taller than the window cannot be redrawn
         intro = ui.Intro(console.width, animate=roomy and not a.no_intro)
     try:

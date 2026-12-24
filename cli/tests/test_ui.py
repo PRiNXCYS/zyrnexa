@@ -4,6 +4,7 @@ import time
 
 import pytest
 from rich.console import Console
+from rich.text import Text
 
 from cli import ui
 from cli.config import LOAD_STEPS, Stats
@@ -121,3 +122,22 @@ def test_frames_line_up(width):
     rows = [r for r in con.tape.export_text().split("\n") if r.lstrip().startswith(("│", "╭", "╰"))]
     assert len({len(r.rstrip()) for r in rows}) == 1, rows
     assert len(rows[0].rstrip()) <= width
+
+
+def test_column_indents_every_line_and_keeps_escape_codes():
+    out = io.StringIO()
+    f = ui._Indented(out, lambda: 3)
+    f.write("\x1b]0;title\x07\x1b[1mab")
+    f.write("c\n\n\r\x1b[1A\x1b[2Kd")
+    assert out.getvalue() == "\x1b]0;title\x07\x1b[1m   abc\n\n\r\x1b[1A\x1b[2K   d"
+
+
+@pytest.mark.parametrize("wide,margin", [(180, 40), (100, 0), (60, 0)])
+def test_column_is_centered(wide, margin):
+    con = taped(wide)
+    con.center()
+    assert (con.width, con.margin()) == (min(wide, 100), margin)
+    with ui.Box(con, "Title") as box:
+        box.print("x")
+    rows = Text.from_ansi(con.file.getvalue()).plain.rstrip("\n").split("\n")
+    assert all(r.startswith(" " * margin + ch) for r, ch in zip(rows, "╭│╰"))
