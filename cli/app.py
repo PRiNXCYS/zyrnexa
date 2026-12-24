@@ -571,9 +571,10 @@ def main(argv: list[str] | None = None) -> None:
     a = ap.parse_args(argv)
     # one-shot answers ignore the remembered settings, so scripts always behave the same
     settings = store.load(THEMES) if a.prompt is None else None
-    intro = None
+    intro, give_back = None, lambda: None
     if settings:
         ui.set_theme(settings["theme"])
+        give_back = ui.take_over(console)
         console.print()
         roomy = console.is_terminal and console.height >= 16  # a frame taller than the window cannot be redrawn
         intro = ui.Intro(console.width, animate=roomy and not a.no_intro)
@@ -581,9 +582,11 @@ def main(argv: list[str] | None = None) -> None:
         sess = Session(a.model, a.mode or (settings or store.DEFAULTS)["mode"], intro, settings)
     except KeyboardInterrupt:  # Ctrl+C while loading; the loader thread cannot be joined, so leave at once
         console.print(f"  [{C.dim}]bye[/]")
+        give_back()
         sys.stdout.flush()
         os._exit(130)
     if sess.engine is None:
+        give_back()
         sys.exit(1)
     if a.temp is not None:
         sess.s.temperature = a.temp
@@ -592,7 +595,10 @@ def main(argv: list[str] | None = None) -> None:
     if a.prompt is not None:
         sess.ask(a.prompt)
     else:
-        interactive(sess)
+        try:
+            interactive(sess)
+        finally:
+            give_back()
 
 
 if __name__ == "__main__":

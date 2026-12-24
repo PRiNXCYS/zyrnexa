@@ -5,12 +5,14 @@ import os
 import threading
 import time
 from dataclasses import dataclass, fields, replace
+from typing import Callable
 
 from pygments.lexers import get_lexer_by_name, get_lexer_for_filename
 from pygments.style import Style as PygStyle
 from pygments.token import Comment, Error, Keyword, Name, Number, Operator, String, Token
 from pygments.util import ClassNotFound
 from rich.console import Console, Group
+from rich.control import Control
 from rich.live import Live
 from rich.syntax import PygmentsSyntaxTheme, Syntax
 from rich.style import Style
@@ -74,6 +76,25 @@ class TapeConsole(Console):
 
 STOP_WORDS = {"end": "finished", "stop": "finished", "length": "reached /max",
               "context": "context is full", "stopped": "stopped by you"}
+
+
+def take_over(console: Console) -> Callable[[], None]:
+    """Start on an empty screen with our own window title. What was there, such as the shell's prompt,
+    is scrolled up and not erased. (A separate "alternate" screen would lose scrolling back through
+    answers.) Returns a function that puts the title back."""
+    if not console.is_terminal:
+        return lambda: None
+    old = ""
+    if os.name == "nt":
+        import ctypes
+        buf = ctypes.create_unicode_buffer(1024)
+        if ctypes.windll.kernel32.GetConsoleTitleW(buf, 1024):
+            old = buf.value
+    console.file.write("\n" * console.height)
+    console.file.flush()
+    console.control(Control.home())
+    console.set_window_title("ZYRNEXA")
+    return lambda: console.set_window_title(old) and None
 
 
 # ---- logo ---------------------------------------------------------------------------------------
