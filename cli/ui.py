@@ -14,7 +14,7 @@ from pygments.token import Comment, Error, Keyword, Name, Number, Operator, Stri
 from pygments.util import ClassNotFound
 from rich.console import Console, ConsoleDimensions, Group
 from rich.control import Control
-from rich.segment import Segment
+from rich.segment import Segment, Segments
 from rich.live import Live
 from rich.syntax import PygmentsSyntaxTheme, Syntax
 from rich.style import Style
@@ -125,6 +125,26 @@ class TapeConsole(Console):
     def line(self, count: int = 1) -> None:  # rich calls this when a redrawn area closes: not part of the session
         super().print("\n" * (count - 1))
 
+    # -- resizing: the terminal cannot re-centre or re-fit what it already shows, so we redraw it all --
+    drawn_width = 0
+
+    def real_width(self) -> int:
+        return Console.size.fget(self).width
+
+    def resized(self) -> bool:
+        return self.is_terminal and self.centered and self.real_width() != self.drawn_width
+
+    def replay(self) -> None:
+        """Wipe the window and draw the whole session again in the middle of its new width. Lines
+        wider than a narrowed window are cut, never wrapped into a mess."""
+        self.drawn_width = self.real_width()
+        self.file.write("\x1b[H\x1b[2J\x1b[3J")
+        self.file.fresh = True
+        with self.tape._record_buffer_lock:
+            recorded = list(self.tape._record_buffer)
+        Console.print(self, Segments(recorded), end="", crop=True, no_wrap=True, overflow="crop")
+        self.file.flush()
+
 
 STOP_WORDS = {"end": "finished", "stop": "finished", "length": "reached /max",
               "context": "context is full", "stopped": "stopped by you"}
@@ -146,6 +166,8 @@ def take_over(console: Console) -> Callable[[], None]:
         console.center()
     console.file.write("\x1b[H\x1b[2J\x1b[3J")  # clear the screen and what scrolled off it
     console.file.flush()
+    if isinstance(console, TapeConsole):
+        console.drawn_width = console.real_width()
     console.set_window_title("ZYRNEXA")
     return lambda: console.set_window_title(old) and None
 
@@ -899,4 +921,18 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, consol
         HSplit([ps.layout.container], width=lambda: Dimension.exact(console.width - 1)),
         Window(dont_extend_height=True),
     ])
+    if isinstance(console, TapeConsole):  # a new window width: leave the prompt so the session is redrawn
+        app, on_resize = ps.app, ps.app._on_resize
+
+        def resized() -> None:
+            if console.resized():
+                console.pending = ps.default_buffer.text  # what was typed comes back after the redraw
+                app.exit(exception=Resized())
+            else:
+                on_resize()
+        app._on_resize = resized
     return ps
+
+
+class Resized(Exception):
+    """The prompt was left because the window changed width."""

@@ -550,10 +550,19 @@ def copy_text(text: str) -> bool:
 def interactive(sess: Session) -> None:
     ps = ui.make_prompt(sess, HELP, str(Path.home() / ".zyrnexa_history"), console)
     sess.info()
+    pending = ""
     while True:
+        if isinstance(console, ui.TapeConsole) and console.resized():
+            console.replay()  # the window changed width during an answer or the intro
         try:
-            line = ps.prompt().strip()
+            line = ps.prompt(default=pending).strip()
+            pending = ""
+        except ui.Resized:
+            console.replay()
+            pending = console.pending
+            continue
         except KeyboardInterrupt:
+            pending = ""
             continue
         except EOFError:
             break
