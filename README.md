@@ -5,6 +5,13 @@ A large language model built **from scratch by one student developer, for ₱0**
 Every piece is hand-built: the tokenizer, the transformer, the data pipeline, the trainer, and the evaluations.
 The whole journey is documented on YouTube in the **Cheap Dev** series.
 
+## Try it in your terminal
+
+`cli/` is ZYRNEXA's own terminal app: it boots the model on your CPU with a live control-room intro,
+then writes code or text as you type, guessing ahead to answer faster.
+
+![ZYRNEXA terminal app starting up](docs/img/terminal.png)
+
 ## Versions
 
 | Version | Size | Notes |
