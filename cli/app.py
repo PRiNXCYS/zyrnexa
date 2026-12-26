@@ -122,6 +122,7 @@ class Session:
         self.history: list[tuple[str, str]] = []
         self.job: Job | None = None
         self.speeds: list[tuple[int, float, float]] = []  # tokens, seconds, tokens per second
+        self.ahead = [0, 0]  # tokens written, and how many of them were guessed ahead and confirmed
         self.started = time.time()
         self.quiet = False  # during /demo: change nothing on disk
         self.engine = None  # cli.engine.Engine
@@ -271,6 +272,8 @@ class Session:
         job.answer, job.stats = written + new, st
         if st.new_tokens:
             self.speeds.append((st.new_tokens, st.seconds, st.tok_per_s))
+            self.ahead[0] += st.new_tokens
+            self.ahead[1] += st.accepted
 
     def make_job(self, text: str) -> Job | None:
         if self.mode == "chat":

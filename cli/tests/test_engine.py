@@ -67,3 +67,41 @@ def test_going_on_equals_one_long_answer(eng):
     first = write(4)  # stops in the middle of the first line
     assert whole.startswith(first)
     assert (first + write(20, first)) == whole
+
+
+@pytest.mark.parametrize("prompt", ["class Stack:\n    def __init__(self):\n", "The history of the Philippines"])
+def test_guessing_ahead_gives_the_same_answer(eng, prompt):
+    """At temperature 0 checking guessed tokens in one pass must not change a single token."""
+    s = Sampling(temperature=0, max_new_tokens=120)
+    ids = eng.tok.encode(prompt)
+    try:
+        eng.DRAFT = 0
+        plain = "".join(eng.stream(ids, s))
+        eng.DRAFT = 6
+        st = Stats()
+        fast = "".join(eng.stream(ids, s, stats=st))
+    finally:
+        eng.DRAFT = Engine.DRAFT
+    assert fast == plain
+    assert st.passes <= st.new_tokens + 1 and st.accepted <= st.guessed
+
+
+def test_a_guess_keeps_the_odds():
+    """Sampling with a guess picks each token as often as sampling without one."""
+    logits = torch.tensor([2.0, 1.5, 1.0, 0.2, -1.0])
+    s = Sampling(temperature=1.0, top_k=0, top_p=1.0, repetition_penalty=1.0)
+    want = torch.softmax(logits, -1)
+    torch.manual_seed(0)
+    n = 20000
+    for guess in (0, 3):
+        counts = torch.zeros(5)
+        for _ in range(n):
+            counts[Engine._pick(logits, [], s, guess)] += 1
+        assert torch.allclose(counts / n, want, atol=0.015), (guess, counts / n)
+
+
+def test_lookup_copies_what_followed():
+    seq = [5, 6, 7, 8, 9, 1, 2, 5, 6, 7]
+    assert Engine._lookup(seq, 3) == [8, 9, 1]
+    assert Engine._lookup(seq, 0) == []
+    assert Engine._lookup([1, 2, 3], 4) == []

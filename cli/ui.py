@@ -35,18 +35,21 @@ class Palette:
     bright: str = "#fff6d8"
     menu: str = "#171b21"
     page: str = "#0d0f12"  # background of exported pages; the terminal keeps its own
+    glow: str = "#f0904a"  # the second colour of gradients (logo, frame edges)
 
 
 THEMES = {
+    "neon": (Palette("#3ee8ff", "#e2f3ff", "#9bb3c9", "#4f6a85", "#5cf2a6", "#a99bff", "#ffb35c", "#ffffff",
+                     "#0b1120", "#05070d", "#ff5fd2"), "cyan and magenta light on black"),
     "gold": (Palette(), "silver and gold, like the site"),
     "ice": (Palette("#7cc8f2", "#e6f1f8", "#93a7b8", "#566878", "#7fe0d0", "#b7a6f5", "#f2a37c", "#ffffff",
-                    "#101820", "#0a1016"), "cold blues"),
+                    "#101820", "#0a1016", "#b7a6f5"), "cold blues"),
     "matrix": (Palette("#39e075", "#c9f7d6", "#7fb892", "#4a7058", "#a6f04a", "#5fe0c0", "#f0c04a", "#eafff0",
-                       "#0b1a10", "#050b07"), "green on black"),
+                       "#0b1a10", "#050b07", "#a6f04a"), "green on black"),
     "light": (Palette("#8a6412", "#22262c", "#59616b", "#7c848e", "#1b7a4b", "#1c5fa8", "#b04a10", "#c99a2e",
-                      "#eceef1", "#fbfbf9"), "for terminals with a light background"),
+                      "#eceef1", "#fbfbf9", "#1c5fa8"), "for terminals with a light background"),
 }
-C = replace(THEMES["gold"][0])  # the live colours; set_theme changes them in place
+C = replace(THEMES["neon"][0])  # the live colours; set_theme changes them in place
 
 
 def set_theme(name: str) -> None:
@@ -174,20 +177,32 @@ def _mix(a: str, b: str, part: float) -> str:
     return "#" + "".join(f"{round(x + (y - x) * part):02x}" for x, y in pairs)
 
 
+def gradient(text: str, a: str, b: str, bold: bool = False) -> Text:
+    """text coloured from a (left) to b (right)."""
+    out = Text()
+    last = max(1, len(text) - 1)
+    for i, ch in enumerate(text):
+        out.append(ch, f"{'bold ' if bold else ''}{_mix(a, b, i / last)}")
+    return out
+
+
 def logo(width: int) -> list[list[Cell]]:
-    """The wordmark as a grid of cells, lit from above. Two pixel rows share one terminal row."""
+    """The wordmark as a grid of cells: light runs from the first colour to the glow across it and
+    fades from bright at the top. Two pixel rows share one terminal row."""
     font = _BIG if width >= 74 else _SMALL if width >= 46 else None
     if font is None:
-        return [[(ch, f"bold {C.accent if ch in 'EX' else C.text}") for ch in "ZYRNEXA"]]
+        return [[(ch, f"bold {_mix(C.accent, C.glow, i / 6)}") for i, ch in enumerate("ZYRNEXA")]]
     gap = 2 if font is _BIG else 1
     tall = len(font["Z"].split())
+    wide = sum(len(font[ch].split()[0]) for ch in "ZYRNEXA") + 6 * gap
     pixels: list[list[str]] = []
     for y in range(tall):
         row: list[str] = []
         for n, ch in enumerate("ZYRNEXA"):
-            top = C.accent if ch in "EX" else C.text
-            ink = _mix(_mix(top, C.bright, 0.35), _mix(top, C.faint, 0.75), y / (tall - 1))
-            row += [ink if bit == "1" else "" for bit in font[ch].split()[y]] + [""] * (gap if n < 6 else 0)
+            for bit in font[ch].split()[y]:
+                base = _mix(C.accent, C.glow, len(row) / max(1, wide - 1))
+                row.append(_mix(_mix(base, C.bright, 0.45), _mix(base, C.page, 0.35), y / (tall - 1)) if bit == "1" else "")
+            row += [""] * (gap if n < 6 else 0)
         pixels.append(row)
     grid = []
     for upper, lower in zip(pixels[::2], pixels[1::2]):
@@ -234,6 +249,7 @@ class Intro:
     def _logo(self, t: float) -> list[Text]:
         rows = []
         wide = len(self.art[0]) if self.art else 0
+        hud = wide + 6 <= self.width - 1  # room for the corner marks either side
         tick = int(t * 14)
         glint = ((t - self.DRAW) % self.SHINE_EVERY) / 0.8 * (wide + 12) if t >= self.DRAW else -99
         for y, cells in enumerate(self.art):
@@ -255,28 +271,36 @@ class Intro:
                 elif self.animate and ch != " " and 0 <= glint - x - 2 * (len(self.art) - y) < 4:
                     style = C.bright
                 row.append(ch, style)
+            if hud:
+                last = len(self.art) - 1
+                left = "┏╸" if y == 0 else "┗╸" if y == last else "  "
+                right = "╺┓" if y == 0 else "╺┛" if y == last else "  "
+                row = Text.assemble((left, C.accent), "  ", row, "  ", (right, C.glow))
             rows.append(self._center(row))
         return rows
 
     def _tagline(self, t: float) -> Text:
         shown = len(self.TAGLINE) if not self.animate else int(max(0.0, t - 1.0) / 0.9 * len(self.TAGLINE))
-        line = self._center(Text(self.TAGLINE, C.dim))  # centred as a whole, then revealed
+        line = self._center(gradient(self.TAGLINE, C.dim, _mix(C.dim, C.glow, 0.5)))  # centred as a whole, then revealed
         pad = line.cell_len - min(len(self.TAGLINE), line.cell_len)
         return line[:pad + shown] if shown else Text()
 
     def _progress(self) -> list[Text]:
         if self.ready:
             size = self.done.get("network", ("", 0))[0]
-            return [Text(), self._center(Text.assemble(("✓ ready", f"bold {C.good}"), (f" in {self.took:.1f}s", C.dim),
-                                                       (f"  ·  {size}" if size else "", C.dim)))]
+            speed = self.done.get("warm", ("", 0))[0].split(" tokens")[0]
+            return [Text(), self._center(Text.assemble(("✓ ready", f"bold {C.good}"),
+                                                       (f" in {self.took:.1f}s", C.dim), (f"  ·  {size}" if size else "", C.dim),
+                                                       (f"  ·  ⚡ {speed} tok/s" if speed else "", C.glow)))]
         now = next((k for k, _ in LOAD_STEPS if k not in self.done), None)
         part = 4 if self.width >= 40 else 2
         bar = Text()
         for key, _ in LOAD_STEPS:
             pulse = int((time.perf_counter() - self.t0) * 8) % part if self.animate else -1
             for i in range(part):
-                bar.append("━", C.accent if key in self.done else C.warn if key == now and self.failed else
-                           C.bright if key == now and i == pulse else C.faint)
+                at = (LOAD_STEPS.index((key, dict(LOAD_STEPS)[key])) * part + i) / max(1, len(LOAD_STEPS) * part - 1)
+                bar.append("▰" if key in self.done else "▱", _mix(C.accent, C.glow, at) if key in self.done else
+                           C.warn if key == now and self.failed else C.bright if key == now and i == pulse else C.faint)
             bar.append(" ")
         bar.right_crop(1)
         label = dict(LOAD_STEPS).get(now, "")
@@ -331,23 +355,25 @@ def frame_edge(width: int, corners: str, left: Text | None = None, right: Text |
         right = Text()
         left = left.copy()
         left.truncate(max(1, room - 2), overflow="ellipsis")
-    parts = [(f"{corners[0]}─", C.faint)]
+    parts = [(corners[0], C.accent), ("━", _mix(C.accent, C.faint, 0.5))]
     used = 2
     if left.cell_len:
-        parts += [" ", left, " "]
+        parts += [("╸", C.accent), left, ("╺", C.accent)]
         used += left.cell_len + 2
     tail = right.cell_len + 2 if right.cell_len else 0
-    parts.append(("─" * max(0, width - used - tail - 1), C.faint))
+    run = max(0, width - used - tail - 1)
+    half = run // 2
+    parts += [gradient("━" * half, _mix(C.accent, C.faint, 0.6), C.faint), gradient("━" * (run - half), C.faint, _mix(C.glow, C.faint, 0.6))]
     if tail:
-        parts += [" ", right, " "]
-    parts.append((f"─{corners[1]}", C.faint))
+        parts += [("╸", C.glow), right, ("╺", C.glow)]
+    parts += [("━", _mix(C.glow, C.faint, 0.5)), (corners[1], C.glow)]
     return Text.assemble(*parts)
 
 
 def frame_row(width: int, row: Text) -> Text:
     row = row.copy()
     row.truncate(width - 2, overflow="ellipsis", pad=True)
-    return Text.assemble(("│", C.faint), " ", row, ("│", C.faint))
+    return Text.assemble(("┃", _mix(C.accent, C.faint, 0.65)), " ", row, ("┃", _mix(C.glow, C.faint, 0.65)))
 
 
 class Box:
@@ -358,7 +384,7 @@ class Box:
         self.title, self.right = title, right
 
     def __enter__(self) -> Box:
-        self.console.print(frame_edge(self.width, "╭╮", Text(self.title, f"bold {C.accent}"), Text(self.right, C.dim)),
+        self.console.print(frame_edge(self.width, "┏┓", Text(self.title, f"bold {C.accent}"), Text(self.right, C.dim)),
                            soft_wrap=True)
         return self
 
@@ -370,7 +396,7 @@ class Box:
                 self.console.print(frame_row(self.width, row), soft_wrap=True)
 
     def __exit__(self, *_) -> None:
-        self.console.print(frame_edge(self.width, "╰╯"), soft_wrap=True)
+        self.console.print(frame_edge(self.width, "┗┛"), soft_wrap=True)
 
 
 # ---- code colours -------------------------------------------------------------------------------
@@ -440,17 +466,21 @@ class StreamView:
                                for k, r in enumerate(rows))
 
     def _header(self) -> Text:
-        return frame_edge(self.width, "╭╮", Text(self.title, f"bold {C.accent}"), Text.assemble(("▎", C.accent), ("by ZYRNEXA", C.dim)))
+        return frame_edge(self.width, "┏┓", Text(self.title, f"bold {C.accent}"), Text.assemble(("◆ ", C.glow), gradient("ZYRNEXA", C.dim, C.glow)))
 
     def _status(self) -> Text:
         """The bottom edge while writing: how far along it is."""
         n, secs = self.stats.new_tokens, time.perf_counter() - self.t0
-        dots = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(secs * 12) % 10]
+        dots = "◐◓◑◒"[int(secs * 8) % 4]
         if not n:
-            return frame_edge(self.width, "╰╯", Text.assemble((dots, C.accent), (" reading your prompt", C.dim)))
+            return frame_edge(self.width, "┗┛", Text.assemble((dots, C.glow), (" reading your prompt", C.dim)))
         full = min(12, round(12 * n / max(1, self.limit)))
-        return frame_edge(self.width, "╰╯", Text.assemble(
-            (dots, C.accent), (" writing ", C.dim), ("━" * full, C.accent), ("━" * (12 - full), C.faint), (f" {n} tokens", C.dim)),
+        scan = int(secs * 14) % 16 - 2  # a bright cell runs along the bar
+        bar = Text()
+        for i in range(12):
+            bar.append("▰" if i < full else "▱", C.bright if i == scan else _mix(C.accent, C.glow, i / 11) if i < full else C.faint)
+        return frame_edge(self.width, "┗┛", Text.assemble(
+            (dots, C.glow), (" writing ", C.dim), bar, (f" {n} tok", C.dim), (f" · {n / max(secs, 1e-6):.0f} tok/s", C.glow)),
             Text("ctrl+c stops", C.dim))
 
     def __rich__(self) -> Group:
@@ -470,12 +500,16 @@ class StreamView:
 
     def run(self, pieces) -> str:
         self.console.print(self._header(), soft_wrap=True)
-        with Live(self, console=self.console, refresh_per_second=12, transient=True) as live:
+        with Live(self, console=self.console, refresh_per_second=20, transient=True) as live:
             try:
                 self._flush(live)
+                last = time.perf_counter()
                 for p in pieces:
                     self.text += p
-                    self._flush(live)
+                    now = time.perf_counter()
+                    if "\n" in p or now - last > 0.05:  # re-colouring the whole answer per token would slow it down
+                        self._flush(live)
+                        last = now
             except KeyboardInterrupt:
                 self.stats.stop = "stopped"
             self._flush(live, final=True)
@@ -490,8 +524,11 @@ class StreamView:
         facts = [f"{st.new_tokens} tokens", f"{st.tok_per_s:.0f} tok/s", f"{st.seconds:.1f}s"]
         if st.steps:
             facts.append(f"{st.sure:.0%} sure")
-        self.console.print(frame_edge(self.width, "╰╯", Text(f"{mark} {STOP_WORDS.get(stop, stop)}", ink),
-                                      Text(" · ".join(facts), C.dim)), soft_wrap=True)
+        right = Text(" · ".join(facts), C.dim)
+        if st.accepted:
+            right.append(f" · ⚡{st.accepted} ahead", C.glow)
+        self.console.print(frame_edge(self.width, "┗┛", Text(f"{mark} {STOP_WORDS.get(stop, stop)}", ink), right),
+                           soft_wrap=True)
         if not self.hint:
             return
         self.console.print(Text("  /more goes on · /retry tries again" if stop in ("length", "stopped") else
@@ -518,6 +555,11 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, consol
     from prompt_toolkit.layout import Dimension, HSplit, VSplit, Window
     from prompt_toolkit.styles import DynamicStyle
     from prompt_toolkit.styles import Style as PromptStyle
+    from prompt_toolkit.widgets.base import Border
+
+    # the input box gets the same heavy corners as the answer frames
+    Border.HORIZONTAL, Border.VERTICAL = "━", "┃"
+    Border.TOP_LEFT, Border.TOP_RIGHT, Border.BOTTOM_LEFT, Border.BOTTOM_RIGHT = "┏", "┓", "┗", "┛"
 
     class Commands(Completer):
         paths = PathCompleter(expanduser=True)
@@ -551,18 +593,20 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, consol
         event.current_buffer.insert_text("\n")
 
     def message():
-        return [("class:prompt", " › ")]
+        return [("class:prompt", " ❯ ")]
 
     def toolbar():
         width = console.width - 1
         left = [("", "  "), (f"bg:{mode_color(sess.mode)} fg:{C.page} bold", f" {sess.mode} "),
-                ("", f"  {sess.model_name} · temp {sess.s.temperature:g} · max {sess.s.max_new_tokens}")]
+                (C.glow, "  ◆ "), ("", f"{sess.model_name} · temp {sess.s.temperature:g} · max {sess.s.max_new_tokens}")]
+        if getattr(sess, "speeds", None):
+            left.append((C.glow, f" · ⚡ {sess.speeds[-1][2]:.0f} tok/s"))
         hint = "/ for commands  "
         gap = width - sum(len(t) for _, t in left) - len(hint) - 1
         return left + [("class:hint", " " * gap + hint)] if gap >= 2 else left
 
     style = DynamicStyle(lambda: PromptStyle.from_dict({
-        "frame.border": C.faint, "prompt": f"{C.accent} bold", "placeholder": C.faint, "hint": C.faint,
+        "frame.border": _mix(C.accent, C.faint, 0.55), "prompt": f"{C.accent} bold", "placeholder": C.faint, "hint": C.faint,
         "bottom-toolbar": f"noreverse {C.dim}", "bottom-toolbar.text": f"noreverse {C.dim}",
         "completion-menu.completion": f"bg:{C.menu} {C.text}",
         "completion-menu.completion.current": f"noreverse bg:{C.accent} {C.page}",

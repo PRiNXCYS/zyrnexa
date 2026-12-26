@@ -99,6 +99,9 @@ def stats(console, sess) -> None:
     ]
     if mem:
         facts.append(("memory", f"{mem:,.0f} MB in use"))
+    made, free = getattr(sess, "ahead", (0, 0))
+    if free:
+        facts.append(("ahead", f"⚡ {free} of {made} tokens were guessed ahead and confirmed ({free / made:.0%} came free)"))
     with ui.Box(console, "Stats", sess.model_name) as box:
         for k, v in facts:
             line(box, (f"{k:<9}", C.dim), (v, C.text))

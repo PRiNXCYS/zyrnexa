@@ -73,6 +73,7 @@ class Engine:
         self.name = path.parent.name
         self.params = self.model.num_parameters()
         self.ctx = self.cfg.context_length
+        self._prepare()
         on_step("network", f"{self.params / 1e6:.0f}M parameters · {len(self.model.blocks)} layers")
         st = Stats()  # a few throwaway words, so the first real answer starts at full speed
         for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=8), stats=st):
@@ -80,38 +81,50 @@ class Engine:
         on_step("warm", f"{st.tok_per_s:.0f} tokens per second")
 
     # ---- model forward with a KV cache --------------------------------------------------------------
-    @torch.no_grad()
-    def _forward(self, ids: list[int], cache: list, pos: int) -> torch.Tensor:
-        """Run `ids` (new tokens at positions pos..) through the model, extending `cache`. Returns last logits."""
+    DRAFT = 6  # most tokens guessed ahead and checked in one pass (0 = off)
+
+    def _prepare(self) -> None:
+        """Fixed buffers for the KV cache and the gate+up weights joined into one matrix: one big
+        multiply is faster than two, and the cache never has to be copied as it grows."""
+        m = self.model
+        a = m.blocks[0].attn
+        shape = (len(m.blocks), 1, a.n_heads, self.ctx, a.head_dim)
+        self._k, self._v = torch.zeros(shape), torch.zeros(shape)
+        self._gate_up = [torch.cat([b.mlp.w_gate.weight, b.mlp.w_up.weight]).detach() for b in m.blocks]
+        self._hidden = m.blocks[0].mlp.w_gate.out_features
+
+    @torch.inference_mode()
+    def _forward(self, ids: list[int], pos: int, last_only: bool = False) -> torch.Tensor:
+        """Run `ids` (the tokens at positions pos..) through the model, writing their keys and values
+        into the cache. Returns the logits for every one of them (or only the last), shape (n, vocab)."""
         m = self.model
         x = m.tok_emb(torch.tensor([ids]))
-        t = len(ids)
-        cos, sin = m.rope_cos[pos:pos + t], m.rope_sin[pos:pos + t]
+        t, end = len(ids), pos + len(ids)
+        cos, sin = m.rope_cos[pos:end], m.rope_sin[pos:end]
+        mask = None if t == 1 or pos == 0 else torch.ones(t, end, dtype=torch.bool).tril(pos)
         for i, blk in enumerate(m.blocks):
             a = blk.attn
             h = blk.norm1(x)
-            q, k, v = a.qkv(h).split(h.shape[-1], dim=2)
-            shape = (1, t, a.n_heads, a.head_dim)
-            q, k, v = (z.view(shape).transpose(1, 2) for z in (q, k, v))
-            q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)
-            if i < len(cache):
-                k = torch.cat([cache[i][0], k], dim=2)
-                v = torch.cat([cache[i][1], v], dim=2)
-                cache[i] = (k, v)
+            q, k, v = (z.view(1, t, a.n_heads, a.head_dim).transpose(1, 2) for z in a.qkv(h).split(h.shape[-1], dim=2))
+            self._k[i, :, :, pos:end] = apply_rope(k, cos, sin)
+            self._v[i, :, :, pos:end] = v
+            keys, values = self._k[i, :, :, :end], self._v[i, :, :, :end]
+            q = apply_rope(q, cos, sin)
+            if t > 1 and pos == 0:
+                y = F.scaled_dot_product_attention(q, keys, values, is_causal=True)
             else:
-                cache.append((k, v))
-            if t > 1:
-                if k.shape[2] != t:
-                    raise ValueError("multi-token steps must start from an empty cache")
-                y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
-            else:
-                y = F.scaled_dot_product_attention(q, k, v)
+                y = F.scaled_dot_product_attention(q, keys, values, attn_mask=mask)
             x = x + a.proj(y.transpose(1, 2).reshape(1, t, -1))
-            x = x + blk.mlp(blk.norm2(x))
-        return m.head(m.norm_f(x[:, -1]))[0].float()
+            g, u = F.linear(blk.norm2(x), self._gate_up[i]).split(self._hidden, dim=-1)
+            x = x + blk.mlp.w_down(F.silu(g) * u)
+        if last_only:
+            x = x[:, -1:]
+        return m.head(m.norm_f(x))[0].float()
 
     @staticmethod
-    def _pick(logits: torch.Tensor, seen: list[int], s: Sampling) -> int:
+    def _choices(logits: torch.Tensor, seen: list[int], s: Sampling) -> tuple[torch.Tensor, torch.Tensor] | int:
+        """What the settings allow next: the best token (temperature 0), or candidate ids and their chances."""
+        logits = logits.clone()
         if s.repetition_penalty != 1.0 and seen:
             prev = torch.tensor(sorted(set(seen)))
             vals = logits[prev]
@@ -120,16 +133,50 @@ class Engine:
             return int(logits.argmax())
         logits = logits / s.temperature
         if s.top_k:
-            kth = torch.topk(logits, min(s.top_k, logits.numel())).values[-1]
-            logits = logits.masked_fill(logits < kth, float("-inf"))
-        probs = torch.softmax(logits, -1)
+            vals, ids = torch.topk(logits, min(s.top_k, logits.numel()))  # sorted, best first
+        else:
+            vals, ids = torch.sort(logits, descending=True)
+        probs = torch.softmax(vals, -1)
         if s.top_p and s.top_p < 1.0:
-            sp, si = torch.sort(probs, descending=True)
-            cut = torch.cumsum(sp, -1) - sp > s.top_p
-            sp[cut] = 0
-            probs = torch.zeros_like(probs).scatter(0, si, sp)
+            probs = probs.masked_fill(torch.cumsum(probs, -1) - probs > s.top_p, 0.0)
             probs /= probs.sum()
-        return int(torch.multinomial(probs, 1))
+        return ids, probs
+
+    @classmethod
+    def _pick(cls, logits: torch.Tensor, seen: list[int], s: Sampling, guess: int | None = None) -> int:
+        """Choose the next token. With a guess the result has exactly the same odds as without one:
+        the guess is kept with its own chance, otherwise the pick is made among the other tokens."""
+        got = cls._choices(logits, seen, s)
+        if isinstance(got, int):
+            return got
+        ids, probs = got
+        if guess is not None:
+            hit = (ids == guess).nonzero()
+            if len(hit):
+                j = int(hit[0])
+                if float(torch.rand(())) < float(probs[j]):
+                    return guess
+                probs = probs.clone()
+                probs[j] = 0.0
+                if float(probs.sum()) <= 0:
+                    return guess
+        return int(ids[int(torch.multinomial(probs, 1))])
+
+    @staticmethod
+    def _lookup(seq: list[int], room: int) -> list[int]:
+        """Guess the next tokens: find the last few tokens earlier in the text and copy what followed.
+        Code repeats itself a lot (names, brackets, whole lines), so these guesses are often right."""
+        if room <= 0:
+            return []
+        for n in (4, 3, 2):
+            if len(seq) <= n:
+                continue
+            key = seq[-n:]
+            first = key[0]
+            for i in range(len(seq) - n - 1, -1, -1):
+                if seq[i] == first and seq[i:i + n] == key:
+                    return seq[i + n:i + n + room]
+        return []
 
     def _word(self, token: int) -> str:
         return "<end>" if token <= SPECIAL_MAX else self.tok.decode([token])
@@ -139,51 +186,78 @@ class Engine:
                stop_text: Callable[[str], int | None] | None = None,
                stats: Stats | None = None) -> Iterator[str]:
         """Yield decoded text pieces. stop_ids end generation (not emitted); stop_text(text) may return an
-        index to cut the text at and stop. Prompt is trimmed from the left to fit the context window."""
+        index to cut the text at and stop. Prompt is trimmed from the left to fit the context window.
+
+        Each pass through the model takes the last token plus up to DRAFT guessed ones (see _lookup).
+        On a CPU that costs about the same as one token, and every guess the model agrees with is a
+        token gained. The answer is the same as without guessing (exactly, at temperature 0)."""
         stats = stats if stats is not None else Stats()
         stop_ids = (stop_ids or set()) | {EOS}
         max_new = max(1, min(s.max_new_tokens, self.ctx // 2))
         prompt = prompt[-(self.ctx - max_new):]
         stats.prompt_tokens = len(prompt)
         t0 = time.perf_counter()
-        cache: list = []
-        logits = self._forward(prompt, cache, 0)
+        if len(prompt) > 1:
+            self._forward(prompt[:-1], 0, last_only=True)
+        done = len(prompt) - 1  # tokens already in the cache; the last prompt token goes in with the first pass
+        tail = prompt[-1]
+        seq = list(prompt)  # everything so far, where guesses are looked up
         seen = list(prompt[-256:])
         out: list[int] = []
         shown = ""
         stats.stop = "length"
-        for _ in range(max_new):
-            probs = torch.softmax(logits, -1)
-            best = torch.topk(probs, 5)
-            nxt = self._pick(logits, seen, s)
-            if nxt in stop_ids or nxt <= SPECIAL_MAX:
-                stats.stop = "end"
-                break
-            out.append(nxt)
-            seen.append(nxt)
-            stats.new_tokens = len(out)
-            text = self.tok.decode(out)
-            stats.steps.append(Step(self._word(nxt), float(probs[nxt]), [
-                (self._word(i), p) for i, p in zip(best.indices.tolist(), best.values.tolist())], len(text)))
-            if stop_text:
-                cut = stop_text(text)
-                if cut is not None:
-                    if cut > len(shown):
-                        yield text[len(shown):cut]
-                    stats.stop = "stop"
+        finished = False
+        while not finished:
+            room = min(self.DRAFT, max_new - len(out) - 1, self.ctx - done - 2)
+            guesses = self._lookup(seq, room) if self.DRAFT else []
+            rows = self._forward([tail, *guesses], done)
+            stats.passes += 1
+            stats.guessed += len(guesses)
+            took = 0
+            for j in range(len(rows)):
+                guess = guesses[j] if j < len(guesses) else None
+                logits = rows[j]
+                nxt = self._pick(logits, seen, s, guess)
+                if guess is not None and nxt == guess:
+                    took += 1
+                if nxt in stop_ids or nxt <= SPECIAL_MAX:
+                    stats.stop, finished = "end", True
                     break
-            ready = text[:text.rfind("\n") + 1] if stop_text else text  # stop rules judge whole lines
-            if not ready.endswith("�") and len(ready) > len(shown):  # hold back half a UTF-8 char
-                yield ready[len(shown):]
-                shown = ready
-            if len(prompt) + len(out) >= self.ctx:
-                stats.stop = "context"
-                break
-            logits = self._forward([nxt], cache, len(prompt) + len(out) - 1)
+                out.append(nxt)
+                seen.append(nxt)
+                seq.append(nxt)
+                stats.new_tokens = len(out)
+                text = self.tok.decode(out)
+                probs = torch.softmax(logits, -1)
+                best = torch.topk(probs, 5)
+                stats.steps.append(Step(self._word(nxt), float(probs[nxt]), [
+                    (self._word(i), p) for i, p in zip(best.indices.tolist(), best.values.tolist())], len(text)))
+                if stop_text:
+                    cut = stop_text(text)
+                    if cut is not None:
+                        if cut > len(shown):
+                            yield text[len(shown):cut]
+                        stats.stop, finished = "stop", True
+                        break
+                ready = text[:text.rfind("\n") + 1] if stop_text else text  # stop rules judge whole lines
+                if not ready.endswith("\ufffd") and len(ready) > len(shown):  # hold back half a UTF-8 char
+                    yield ready[len(shown):]
+                    shown = ready
+                if len(prompt) + len(out) >= self.ctx:
+                    stats.stop, finished = "context", True
+                    break
+                if len(out) >= max_new:
+                    finished = True
+                    break
+                if guess is None or nxt != guess:
+                    break  # the rest of the guesses no longer follow
+            stats.accepted += took
+            done += 1 + took  # the last token and the guesses that were right are now in the cache
+            tail = out[-1] if out else tail
         if stats.stop != "stop" and out:
-            tail = self.tok.decode(out)
-            if len(tail) > len(shown):
-                yield tail[len(shown):]
+            tail_text = self.tok.decode(out)
+            if len(tail_text) > len(shown):
+                yield tail_text[len(shown):]
         stats.seconds = time.perf_counter() - t0
 
     # ---- modes --------------------------------------------------------------------------------------

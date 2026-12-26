@@ -119,7 +119,7 @@ def test_frames_line_up(width):
     with ui.Box(con, "Title", "right side") as box:
         box.print("word " * 60)
         box.print("[bold]x[/]")
-    rows = [r for r in con.tape.export_text().split("\n") if r.lstrip().startswith(("│", "╭", "╰"))]
+    rows = [r for r in con.tape.export_text().split("\n") if r.lstrip().startswith(("┃", "┏", "┗"))]
     assert len({len(r.rstrip()) for r in rows}) == 1, rows
     assert len(rows[0].rstrip()) <= width
 
@@ -140,4 +140,4 @@ def test_column_is_centered(wide, margin):
     with ui.Box(con, "Title") as box:
         box.print("x")
     rows = Text.from_ansi(con.file.getvalue()).plain.rstrip("\n").split("\n")
-    assert all(r.startswith(" " * margin + ch) for r, ch in zip(rows, "╭│╰"))
+    assert all(r.startswith(" " * margin + ch) for r, ch in zip(rows, "┏┃┗"))

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DEFAULTS = {"mode": "code", "temp": 0.7, "max": 200, "theme": "gold", "fade": False, "tried": []}
+DEFAULTS = {"mode": "code", "temp": 0.7, "max": 200, "theme": "neon", "fade": False, "tried": []}
 
 
 def folder() -> Path:

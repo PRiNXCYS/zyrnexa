@@ -46,6 +46,9 @@ class Stats:
     seconds: float = 0.0
     stop: str = ""
     steps: list[Step] = field(default_factory=list)
+    passes: int = 0    # trips through the model
+    guessed: int = 0   # tokens guessed ahead (see Engine._lookup)
+    accepted: int = 0  # guesses the model agreed with
 
     @property
     def tok_per_s(self) -> float:
