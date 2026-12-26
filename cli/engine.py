@@ -94,15 +94,9 @@ class Engine:
         self.ctx = self.cfg.context_length
         self._prepare()
         on_step("network", f"{self.params / 1e6:.0f}M parameters · {len(self.model.blocks)} layers · {self.ctx:,} context")
-        draft, self.DRAFT = self.DRAFT, 0  # a few throwaway words, so the first real answer starts at full speed
-        try:
-            for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=4)):
-                pass  # the very first passes are slow (caches are cold); the speed is measured after them
-            st = Stats()
-            for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=12), stats=st):
-                pass
-        finally:
-            self.DRAFT = draft
+        st = Stats()  # a few throwaway words, so the first real answer starts at full speed
+        for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=8), stats=st):
+            pass
         on_step("warm", f"{st.tok_per_s:.0f} tokens per second")
 
     # ---- model forward with a KV cache --------------------------------------------------------------

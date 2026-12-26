@@ -177,29 +177,30 @@ class Session:
         return True
 
     def info(self) -> None:
-        e = self.engine
+        """What this model does and the keys to know: a few centred lines, no box."""
+        e, w = self.engine, ui.frame_width(console)
+
+        def centred(*parts) -> None:
+            t = Text.assemble(*parts)
+            t.truncate(w)
+            console.print(Text.assemble(" " * max(0, (w - t.cell_len) // 2), t), no_wrap=True)
+
         console.print()
-        with ui.Box(console, self.model_name, f"trained {e.step:,} steps · remembers {e.ctx:,} tokens") as box:
-            if self.mode == "chat":
-                box.print(f"[{C.text}]Ask me anything.[/]")
-            else:
-                box.print(f"[{C.text}]Start some code or a sentence and I continue it.[/]")
-                box.print(f"[{C.dim}]I'm a base model: I don't follow instructions yet.[/]")
-            box.print()
-            half = (box.width - 4) // 2
-            for left, right in [(("/examples", "things to try"), ("shift+tab", "switch mode")),
-                                (("/demo", "watch a tour"), ("ctrl+j", "new line")),
-                                (("/help", "all commands"), ("ctrl+c", "stop writing"))]:
-                if half >= 26:  # two tidy columns, or one after the other in a narrow window
-                    extras.line(box, (f"{left[0]:<11}", C.accent), (f"{left[1]:<{half - 11}}", C.dim),
-                                (f"{right[0]:<11}", C.accent), (right[1], C.dim))
-                else:
-                    extras.line(box, (f"{left[0]:<11}", C.accent), (left[1], C.dim))
-            box.print()
-            left = extras.next_start(self.settings["tried"]) if self.settings else ""
-            if left:
-                box.print(f"[{C.dim}]Next to try:[/] [{C.text}]{escape(left)}[/] "
-                          f"[{C.faint}]({len(self.settings['tried'])}/{len(extras.START)}, /start)[/]")
+        if self.mode == "chat":
+            centred((f"{self.model_name}  ", C.accent), ("ask me anything", C.text))
+        else:
+            centred((f"{self.model_name}  ", C.accent), ("start some code or a sentence, I continue it", C.text),
+                    ("  · base model, no instructions yet", C.faint))
+        keys = [("/examples", "examples"), ("/demo", "tour"), ("/help", "commands"),
+                ("shift+tab", "mode"), ("ctrl+j", "new line"), ("ctrl+c", "stop")]
+        parts: list = []
+        for i, (k, what) in enumerate(keys):
+            parts += [("   " if i else "", ""), (k, C.accent), (f" {what}", C.dim)]
+        centred(*parts)
+        left = extras.next_start(self.settings["tried"]) if self.settings else ""
+        if left:
+            centred(("next to try: ", C.faint), (left, C.text),
+                    (f"  ({len(self.settings['tried'])}/{len(extras.START)}, /start)", C.faint))
         console.print()
 
     # ---- small talk -----------------------------------------------------------------------------
@@ -587,7 +588,7 @@ def main(argv: list[str] | None = None) -> None:
         ui.set_theme(settings["theme"])
         give_back = ui.take_over(console)
         # in a tall window the start screen sits a little above the middle
-        console.print("\n" * max(0, (console.height - 28) // 3) if console.is_terminal else "")
+        console.print("\n" * max(0, (console.height - 24) // 3) if console.is_terminal else "")
         roomy = console.is_terminal and console.height >= 16  # a frame taller than the window cannot be redrawn
         intro = ui.Intro(console.width, animate=roomy and not a.no_intro, hud=console.height >= 24 or not console.is_terminal)
     try:

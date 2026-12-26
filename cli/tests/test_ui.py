@@ -80,11 +80,17 @@ def test_intro_never_wraps(width):
             lines = con.export_text().splitlines()
             heights.add(len(lines))
             assert all(len(ln) <= width for ln in lines)
-    intro.ready, intro.animate = True, False
+    assert len(heights) == 1  # steady while loading
+    intro.ready, intro.animate, intro.took = True, False, 4.2
     con = make(width)
     con.print(intro.frame(9))
-    heights.add(len(con.export_text().splitlines()))
-    assert len(heights) == 1
+    done = con.export_text().splitlines()
+    assert all(len(ln) <= width for ln in done)
+    if intro.hud:  # when ready the panels fold away into one summary line (shrinking redraws cleanly)
+        assert len(done) < min(heights) and "ready in 4.2s" in done[-1]
+    else:
+        heights.add(len(done))
+        assert len(heights) == 1
     assert intro.hud == (width >= ui.Intro.HUD_WIDTH)
     if not intro.hud:
         assert heights == {len(intro.art) + 5}

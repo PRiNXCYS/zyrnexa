@@ -131,9 +131,9 @@ STOP_WORDS = {"end": "finished", "stop": "finished", "length": "reached /max",
 
 
 def take_over(console: Console) -> Callable[[], None]:
-    """Start on an empty screen with our own window title. What was there, such as the shell's prompt,
-    is scrolled up and not erased. (A separate "alternate" screen would lose scrolling back through
-    answers.) Returns a function that puts the title back."""
+    """Start on an empty screen with our own window title. What was there, such as the shell's banner
+    and prompt, is wiped. (A separate "alternate" screen would lose scrolling back through answers.)
+    Returns a function that puts the title back."""
     if not console.is_terminal:
         return lambda: None
     old = ""
@@ -144,9 +144,8 @@ def take_over(console: Console) -> Callable[[], None]:
             old = buf.value
     if isinstance(console, TapeConsole):
         console.center()
-    console.file.write("\n" * console.height)
+    console.file.write("\x1b[H\x1b[2J\x1b[3J")  # clear the screen and what scrolled off it
     console.file.flush()
-    console.control(Control.home())
     console.set_window_title("ZYRNEXA")
     return lambda: console.set_window_title(old) and None
 
@@ -350,7 +349,7 @@ class Intro:
 
     def __rich_console__(self, console, options):
         t = time.perf_counter() - self.t0
-        if not self.hud:
+        if not self.hud or self.ready:
             yield from console.render(self.frame(t), options)
             return
         for segs in self._fast(console, t):
@@ -537,7 +536,20 @@ class Intro:
         return rows
 
     def _hud(self, t: float) -> Group:
+        if self.ready:  # done: the boot log and core panel fold into one summary line
+            return Group(*self._top(t), Text(), self._summary())
         return Group(*self._top(t), *self._bottom(t))
+
+    def _summary(self) -> Text:
+        w = self._w()
+        size = self.done.get("network", ("", 0))[0]
+        speed = next(iter(re.findall(r"\d+", self.done.get("warm", ("", 0))[0])), "")
+        last = Text.assemble(("✓ ready", f"bold {C.good}"), (f" in {self.took:.1f}s", C.dim),
+                             (f"  ·  {size}" if size else "", C.dim),
+                             (f"  ·  ⚡ {speed} tok/s" if speed else "", C.accent),
+                             ("  ·  ", C.dim), ("ONLINE", f"bold {C.accent}"))
+        last.truncate(w)
+        return Text.assemble(" " * max(0, (w - last.cell_len) // 2), last)
 
     def _bottom(self, t: float) -> list[Text]:
         """The two panels and the progress line under the wordmark."""
