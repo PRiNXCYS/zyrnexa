@@ -14,6 +14,7 @@ from pygments.token import Comment, Error, Keyword, Name, Number, Operator, Stri
 from pygments.util import ClassNotFound
 from rich.console import Console, ConsoleDimensions, Group
 from rich.control import Control
+from rich.segment import Segment
 from rich.live import Live
 from rich.syntax import PygmentsSyntaxTheme, Syntax
 from rich.style import Style
@@ -248,12 +249,18 @@ class Intro:
     TAGLINE = "built from zero · running on your CPU"
 
     HUD_WIDTH = 90  # from this width the intro is the full control-room layout
+    FPS = 15
 
     def __init__(self, width: int, animate: bool = True, with_logo: bool = True, hud: bool | None = None):
         self.width, self.animate = width, animate
         self.art = logo(width) if with_logo else []
         self.hud = bool(self.art) and width >= self.HUD_WIDTH if hud is None else hud and bool(self.art) and width >= self.HUD_WIDTH
         self.host = host_facts() if self.hud else ""
+        self._still: list[Text] | None = None  # the settled top rows, see _top
+        self._still_segs: list[list[Segment]] | None = None
+        self._dots: list[list[tuple[int, int]]] = []
+        self._panel_key: tuple = ()
+        self._panel_segs: list[list[Segment]] = []
         self.clock = time.strftime("%H:%M")
         self.done: dict[str, tuple[str, float]] = {}  # step -> (detail, seconds it took)
         self.at: dict[str, float] = {}  # step -> when it finished, seconds after the start
@@ -341,8 +348,48 @@ class Intro:
                              (f"  {min(done + 1, len(LOAD_STEPS))}/{len(LOAD_STEPS)}", C.faint))
         return [self._center(bar), self._center(text)]
 
-    def __rich__(self) -> Group:
-        return self.frame(time.perf_counter() - self.t0)
+    def __rich_console__(self, console, options):
+        t = time.perf_counter() - self.t0
+        if not self.hud:
+            yield from console.render(self.frame(t), options)
+            return
+        for segs in self._fast(console, t):
+            yield from segs
+            yield Segment.line()
+
+    def _fast(self, console, t: float) -> list[list[Segment]]:
+        """The control-room frame as ready-made pieces of terminal text. Turning styled text into
+        terminal text is the slow part of drawing, so what does not change is turned only once:
+        the settled wordmark and grid (only the dots under the scanning light are re-coloured),
+        and the panels until something in them changes."""
+        render = lambda text: list(text.render(console, end=""))  # noqa: E731
+        settled = not self.animate or t >= self.DRAW + 1.0
+        if settled and self._still is not None:
+            if self._still_segs is None:
+                self._still_segs = [render(r) for r in self._still]
+                self._dots = []
+                for segs in self._still_segs:
+                    x, found = 0, []
+                    for i, seg in enumerate(segs):
+                        if seg.text == "·":
+                            found.append((i, x))
+                        x += seg.cell_length
+                    self._dots.append(found)
+            top = [list(segs) for segs in self._still_segs]
+            if self.animate and not self.ready:
+                sweep = ((t * 38) % (self._w() + 30)) - 15
+                for y in range(1, len(top)):
+                    for i, x in self._dots[y]:
+                        near = abs(x - sweep - (y - 1) * 0.6)
+                        if near < 6:
+                            top[y][i] = Segment("·", Style(color=_mix(C.accent, C.faint, near / 6)))
+        else:
+            top = [render(r) for r in self._top(t)]
+        key = (len(self.done), self.failed, self.ready, int(t * 8) % 4 if self.animate else -1,
+               int(t * 16) if self.animate and ("network" in self.done or any(t - a < 0.6 for a in self.at.values())) else -1)
+        if key != self._panel_key:
+            self._panel_key, self._panel_segs = key, [render(r) for r in self._bottom(t)]
+        return top + self._panel_segs
 
     def frame(self, t: float) -> Group:
         if self.hud:
@@ -354,12 +401,12 @@ class Intro:
     def _w(self) -> int:
         return min(self.width, COLUMN) - 1
 
-    def _grid(self, row: Text, y: int, t: float) -> Text:
+    def _grid(self, row: Text, y: int, t: float, sweep: bool = True) -> Text:
         """Fill the empty cells of a full-width row with a faint dot grid. While loading, a band of
         light sweeps across it, like a scanner."""
         out = Text()
         w = self._w()
-        sweep = ((t * 38) % (w + 30)) - 15 if self.animate and not self.ready else -99
+        sweep = ((t * 38) % (w + 30)) - 15 if sweep and self.animate and not self.ready else -99
         plain = row.plain.ljust(w)[:w]
         styles = [None] * w
         for span in row.spans:
@@ -461,13 +508,41 @@ class Intro:
         ]
         return self._panel("CORE", rows, width, "live" if not self.ready else "online")
 
+    def _top(self, t: float) -> list[Text]:
+        """Strip, wordmark, tagline and grid. Once the wordmark has settled these rows never change
+        except for the scanning light, so they are built once and only those few dots re-coloured."""
+        settled = not self.animate or t >= self.DRAW + 1.0  # (the tagline finishes typing by then)
+        if settled and self._still is not None:
+            rows = [r.copy() for r in self._still]
+        else:
+            fx_t = t if not settled else 99.0
+            keep, self.animate = self.animate, self.animate and not settled
+            rows = [self._strip(), self._grid(Text(), 0, fx_t, sweep=False)]
+            rows += [self._grid(row, y + 1, fx_t, sweep=False) for y, row in enumerate(self._logo(fx_t))]
+            rows.append(self._grid(self._tagline(fx_t), len(self.art) + 1, fx_t, sweep=False))
+            rows.append(self._grid(Text(), len(self.art) + 2, fx_t, sweep=False))
+            self.animate = keep
+            if settled:
+                self._still = [r.copy() for r in rows]
+        if self.animate and not self.ready:
+            w = self._w()
+            sweep = ((t * 38) % (w + 30)) - 15
+            for y, row in enumerate(rows[1:], 0):
+                plain = row.plain
+                for x in range(max(0, int(sweep + y * 0.6) - 6), min(len(plain), int(sweep + y * 0.6) + 7)):
+                    if plain[x] == "·" and x % 3 == 1:
+                        near = abs(x - sweep - y * 0.6)
+                        if near < 6:
+                            row.stylize(_mix(C.accent, C.faint, near / 6), x, x + 1)
+        return rows
+
     def _hud(self, t: float) -> Group:
+        return Group(*self._top(t), *self._bottom(t))
+
+    def _bottom(self, t: float) -> list[Text]:
+        """The two panels and the progress line under the wordmark."""
         w = self._w()
-        lines = [self._strip(), self._grid(Text(), 0, t)]
-        for y, row in enumerate(self._logo(t)):
-            lines.append(self._grid(row, y + 1, t))
-        lines.append(self._grid(self._tagline(t), len(self.art) + 1, t))
-        lines.append(self._grid(Text(), len(self.art) + 2, t))
+        lines: list[Text] = []
         left_w = (w - 2) * 13 // 20
         boot, core = self._boot(left_w), self._core(w - 2 - left_w, t)
         for a, b in zip(boot, core):
@@ -490,7 +565,7 @@ class Intro:
         lines.append(Text.assemble(" " * pad, last))
         for ln in lines:
             ln.truncate(w)
-        return Group(*lines)
+        return lines
 
     def play(self, console: Console, load):
         """Run load(on_step) while drawing. Returns its result, or raises its error."""
@@ -503,14 +578,25 @@ class Intro:
                 box["error"] = err
 
         worker = threading.Thread(target=work, daemon=True)
-        with Live(self, console=console, refresh_per_second=24) as live:
+        sync = console.is_terminal  # the terminal shows each frame only once it is complete: no tearing
+
+        def draw(live: Live) -> None:
+            if sync:
+                console.file.write("\x1b[?2026h")
+            live.refresh()
+            if sync:
+                console.file.write("\x1b[?2026l")
+                console.file.flush()
+
+        with Live(self, console=console, auto_refresh=False) as live:
             worker.start()
             while worker.is_alive() or (self.animate and self.art and time.perf_counter() - self.t0 < self.DRAW):
-                time.sleep(0.03)
+                draw(live)
+                time.sleep(1 / self.FPS)  # the drawing shares the CPU with the loading: keep it light
             self.took = time.perf_counter() - self.t0
             self.animate, self.failed = False, "error" in box
             self.ready = not self.failed
-            live.refresh()
+            draw(live)
         if isinstance(console, TapeConsole):
             console.tape.print(self)
         if "error" in box:

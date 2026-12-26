@@ -18,7 +18,7 @@ import torch.nn.functional as F
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cli.config import MODELS, Sampling, Stats, Step  # noqa: E402,F401
-from model.v5.model_v5 import ZyrnexaConfigV5, ZyrnexaModelV5, apply_rope  # noqa: E402
+from model.v5.model_v5 import ZyrnexaConfigV5, ZyrnexaModelV5, apply_rope, precompute_rope_cis  # noqa: E402,F401
 from tokenizer.v6.tokenizer_v6 import ZyrnexaTokenizerV6  # noqa: E402
 
 EOS, FIM_P, FIM_M, FIM_S = 3, 4, 5, 6
@@ -26,6 +26,24 @@ USER, ASSISTANT, END = 8, 9, 10
 SPECIAL_MAX = 15  # ids 0..15 are special tokens
 
 TOKENIZER = ROOT / "work/v6_prep_out/zyrnexa/tokenizer/v6/tokenizer_v6.json"
+
+
+class _no_random_start:
+    """While building a model whose weights are loaded right after: skip the random first values."""
+
+    def __enter__(self):
+        mods = (torch.nn.Linear, torch.nn.Embedding)
+        self.saved = [(m, m.reset_parameters) for m in mods] + [(ZyrnexaModelV5, ZyrnexaModelV5._init_weights)]
+        for m in mods:
+            m.reset_parameters = lambda self: None
+        ZyrnexaModelV5._init_weights = lambda self, module: None
+
+    def __exit__(self, *_):
+        for m, f in self.saved:
+            if m is ZyrnexaModelV5:
+                m._init_weights = f
+            else:
+                m.reset_parameters = f
 
 
 def block_ends(prefix: str) -> Callable[[str], int | None]:
@@ -66,7 +84,8 @@ class Engine:
             raise ValueError("tokenizer file does not match the one this checkpoint was trained with")
         on_step("match", "fingerprints agree" if want else "no fingerprint stored")
         self.cfg = ZyrnexaConfigV5(**{**ck["config"], "dropout": 0.0, "gradient_checkpointing": False})
-        self.model = ZyrnexaModelV5(self.cfg)
+        with _no_random_start():  # building would fill 110M weights with random numbers (2+ s)
+            self.model = ZyrnexaModelV5(self.cfg)  # that the trained ones overwrite straight away
         self.model.load_state_dict(ck["model"])
         self.model.eval()
         self.step = ck.get("step")
@@ -75,9 +94,15 @@ class Engine:
         self.ctx = self.cfg.context_length
         self._prepare()
         on_step("network", f"{self.params / 1e6:.0f}M parameters · {len(self.model.blocks)} layers · {self.ctx:,} context")
-        st = Stats()  # a few throwaway words, so the first real answer starts at full speed
-        for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=8), stats=st):
-            pass
+        draft, self.DRAFT = self.DRAFT, 0  # a few throwaway words, so the first real answer starts at full speed
+        try:
+            for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=4)):
+                pass  # the very first passes are slow (caches are cold); the speed is measured after them
+            st = Stats()
+            for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=12), stats=st):
+                pass
+        finally:
+            self.DRAFT = draft
         on_step("warm", f"{st.tok_per_s:.0f} tokens per second")
 
     # ---- model forward with a KV cache --------------------------------------------------------------
