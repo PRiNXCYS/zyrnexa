@@ -589,7 +589,7 @@ def main(argv: list[str] | None = None) -> None:
         # in a tall window the start screen sits a little above the middle
         console.print("\n" * max(0, (console.height - 28) // 3) if console.is_terminal else "")
         roomy = console.is_terminal and console.height >= 16  # a frame taller than the window cannot be redrawn
-        intro = ui.Intro(console.width, animate=roomy and not a.no_intro)
+        intro = ui.Intro(console.width, animate=roomy and not a.no_intro, hud=console.height >= 24 or not console.is_terminal)
     try:
         sess = Session(a.model, a.mode or (settings or store.DEFAULTS)["mode"], intro, settings)
     except KeyboardInterrupt:  # Ctrl+C while loading; the loader thread cannot be joined, so leave at once

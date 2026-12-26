@@ -126,7 +126,7 @@ def test_demo_changes_nothing_for_good(sess, monkeypatch):
     before = json.dumps(sess.settings)
     sess.command("/demo")
     assert "End of the demo" in seen() and json.dumps(sess.settings) == before
-    assert (sess.mode, sess.theme, sess.s.temperature, sess.s.max_new_tokens) == ("code", "neon", 0.7, 200)
+    assert (sess.mode, sess.theme, sess.s.temperature, sess.s.max_new_tokens) == ("code", "gold", 0.7, 200)
 
 
 def test_export_page_is_clean(sess, tmp_path):

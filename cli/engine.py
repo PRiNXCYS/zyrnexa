@@ -74,7 +74,7 @@ class Engine:
         self.params = self.model.num_parameters()
         self.ctx = self.cfg.context_length
         self._prepare()
-        on_step("network", f"{self.params / 1e6:.0f}M parameters · {len(self.model.blocks)} layers")
+        on_step("network", f"{self.params / 1e6:.0f}M parameters · {len(self.model.blocks)} layers · {self.ctx:,} context")
         st = Stats()  # a few throwaway words, so the first real answer starts at full speed
         for _ in self.stream(self.tok.encode("def main():\n"), Sampling(temperature=0, max_new_tokens=8), stats=st):
             pass
@@ -82,16 +82,43 @@ class Engine:
 
     # ---- model forward with a KV cache --------------------------------------------------------------
     DRAFT = 6  # most tokens guessed ahead and checked in one pass (0 = off)
+    PRECISION = torch.float32  # number format of the layers' weights
+    HEAD = torch.float32       # and of the word-choice layer (bfloat16 is a little faster for one token, but
+                               # guessed passes would then use other numbers and could change an answer)
 
-    def _prepare(self) -> None:
-        """Fixed buffers for the KV cache and the gate+up weights joined into one matrix: one big
-        multiply is faster than two, and the cache never has to be copied as it grows."""
+    def _prepare(self, precision: torch.dtype | None = None, head: torch.dtype | None = None) -> None:
+        """Fixed buffers for the KV cache, and the weights of every multiply in one list: gate and up
+        joined into one matrix (one big multiply is faster than two), in the chosen number format.
+        Reading the weights from memory is what limits the speed on a CPU, so smaller numbers help."""
         m = self.model
+        self.precision = precision or self.PRECISION
         a = m.blocks[0].attn
         shape = (len(m.blocks), 1, a.n_heads, self.ctx, a.head_dim)
         self._k, self._v = torch.zeros(shape), torch.zeros(shape)
-        self._gate_up = [torch.cat([b.mlp.w_gate.weight, b.mlp.w_up.weight]).detach() for b in m.blocks]
+        cast = lambda w: w.detach().to(self.precision).contiguous()  # noqa: E731
+        self._w = [(cast(b.attn.qkv.weight), cast(b.attn.proj.weight),
+                    cast(torch.cat([b.mlp.w_gate.weight, b.mlp.w_up.weight])), cast(b.mlp.w_down.weight))
+                   for b in m.blocks]
+        self._head = m.head.weight.detach().to(head or self.HEAD).contiguous()
         self._hidden = m.blocks[0].mlp.w_gate.out_features
+        self._norms = [(b.norm1.weight.detach(), b.norm2.weight.detach(), b.norm1.eps) for b in m.blocks]
+        half = m.rope_cos[:, 0::2]  # the rotation pairs dims (0,1), (2,3), ...: one angle per pair
+        self._cos, self._sin = half.contiguous(), m.rope_sin[:, 0::2].contiguous()
+        self._hit = 0.5  # how often a guessed token has been right lately
+
+    @staticmethod
+    def _norm(x: torch.Tensor, w: torch.Tensor, eps: float) -> torch.Tensor:
+        return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + eps) * w
+
+    @staticmethod
+    def _rope(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
+        """The same rotation as model_v5.apply_rope, done on the (even, odd) pairs directly."""
+        pair = x.unflatten(-1, (-1, 2))
+        a, b = pair[..., 0], pair[..., 1]
+        return torch.stack((a * cos - b * sin, b * cos + a * sin), dim=-1).flatten(-2)
+
+    def _lin(self, x: torch.Tensor, w: torch.Tensor) -> torch.Tensor:
+        return F.linear(x.to(w.dtype), w).float()
 
     @torch.inference_mode()
     def _forward(self, ids: list[int], pos: int, last_only: bool = False) -> torch.Tensor:
@@ -100,26 +127,28 @@ class Engine:
         m = self.model
         x = m.tok_emb(torch.tensor([ids]))
         t, end = len(ids), pos + len(ids)
-        cos, sin = m.rope_cos[pos:end], m.rope_sin[pos:end]
+        cos, sin = self._cos[pos:end], self._sin[pos:end]
         mask = None if t == 1 or pos == 0 else torch.ones(t, end, dtype=torch.bool).tril(pos)
-        for i, blk in enumerate(m.blocks):
-            a = blk.attn
-            h = blk.norm1(x)
-            q, k, v = (z.view(1, t, a.n_heads, a.head_dim).transpose(1, 2) for z in a.qkv(h).split(h.shape[-1], dim=2))
-            self._k[i, :, :, pos:end] = apply_rope(k, cos, sin)
-            self._v[i, :, :, pos:end] = v
+        heads, size = m.blocks[0].attn.n_heads, m.blocks[0].attn.head_dim
+        for i in range(len(m.blocks)):
+            w_qkv, w_proj, w_gu, w_down = self._w[i]
+            n1, n2, eps = self._norms[i]
+            qkv = self._lin(self._norm(x, n1, eps), w_qkv).view(1, t, 3, heads, size).permute(2, 0, 3, 1, 4)
+            qk = self._rope(qkv[:2], cos, sin)  # q and k turned together
+            q = qk[0]
+            self._k[i, :, :, pos:end] = qk[1]
+            self._v[i, :, :, pos:end] = qkv[2]
             keys, values = self._k[i, :, :, :end], self._v[i, :, :, :end]
-            q = apply_rope(q, cos, sin)
             if t > 1 and pos == 0:
                 y = F.scaled_dot_product_attention(q, keys, values, is_causal=True)
             else:
                 y = F.scaled_dot_product_attention(q, keys, values, attn_mask=mask)
-            x = x + a.proj(y.transpose(1, 2).reshape(1, t, -1))
-            g, u = F.linear(blk.norm2(x), self._gate_up[i]).split(self._hidden, dim=-1)
-            x = x + blk.mlp.w_down(F.silu(g) * u)
+            x = x + self._lin(y.transpose(1, 2).reshape(1, t, -1), w_proj)
+            g, u = self._lin(self._norm(x, n2, eps), w_gu).split(self._hidden, dim=-1)
+            x = x + self._lin(F.silu(g) * u, w_down)
         if last_only:
             x = x[:, -1:]
-        return m.head(m.norm_f(x))[0].float()
+        return self._lin(m.norm_f(x), self._head)[0]
 
     @staticmethod
     def _choices(logits: torch.Tensor, seen: list[int], s: Sampling) -> tuple[torch.Tensor, torch.Tensor] | int:
@@ -161,6 +190,21 @@ class Engine:
                 if float(probs.sum()) <= 0:
                     return guess
         return int(ids[int(torch.multinomial(probs, 1))])
+
+    PASS_COST = 0.07  # a pass gets this much slower for each extra token in it (measured on a 4-core laptop)
+
+    def _worth(self) -> int:
+        """How many tokens to guess: the most expected tokens per second of pass, given how often
+        guesses have been right. Often right -> guess far ahead; seldom -> one or none."""
+        if not self.DRAFT:
+            return 0
+        best, gain, keep, chance = 0, 1.0, 1.0, 1.0
+        for k in range(1, self.DRAFT + 1):
+            chance *= self._hit
+            keep += chance
+            if keep / (1 + self.PASS_COST * k) > gain:
+                best, gain = k, keep / (1 + self.PASS_COST * k)
+        return best
 
     @staticmethod
     def _lookup(seq: list[int], room: int) -> list[int]:
@@ -208,7 +252,7 @@ class Engine:
         stats.stop = "length"
         finished = False
         while not finished:
-            room = min(self.DRAFT, max_new - len(out) - 1, self.ctx - done - 2)
+            room = min(self._worth(), max_new - len(out) - 1, self.ctx - done - 2)
             guesses = self._lookup(seq, room) if self.DRAFT else []
             rows = self._forward([tail, *guesses], done)
             stats.passes += 1
@@ -252,6 +296,11 @@ class Engine:
                 if guess is None or nxt != guess:
                     break  # the rest of the guesses no longer follow
             stats.accepted += took
+            if guesses:  # each guess looked at counts: right ones, and the first wrong one
+                for right in [1.0] * took + ([0.0] if took < len(guesses) else []):
+                    self._hit += 0.1 * (right - self._hit)
+            else:  # not guessing: drift back up slowly, so a new kind of text gets tried again
+                self._hit += 0.02 * (0.5 - self._hit)
             done += 1 + took  # the last token and the guesses that were right are now in the cache
             tail = out[-1] if out else tail
         if stats.stop != "stop" and out:

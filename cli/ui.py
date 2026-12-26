@@ -35,13 +35,13 @@ class Palette:
     bright: str = "#fff6d8"
     menu: str = "#171b21"
     page: str = "#0d0f12"  # background of exported pages; the terminal keeps its own
-    glow: str = "#f0904a"  # the second colour of gradients (logo, frame edges)
+    glow: str = "#b9c0ca"  # the second colour of gradients (frame edges): silver beside the gold
 
 
 THEMES = {
+    "gold": (Palette(), "silver and gold, like the site"),
     "neon": (Palette("#3ee8ff", "#e2f3ff", "#9bb3c9", "#4f6a85", "#5cf2a6", "#a99bff", "#ffb35c", "#ffffff",
                      "#0b1120", "#05070d", "#ff5fd2"), "cyan and magenta light on black"),
-    "gold": (Palette(), "silver and gold, like the site"),
     "ice": (Palette("#7cc8f2", "#e6f1f8", "#93a7b8", "#566878", "#7fe0d0", "#b7a6f5", "#f2a37c", "#ffffff",
                     "#101820", "#0a1016", "#b7a6f5"), "cold blues"),
     "matrix": (Palette("#39e075", "#c9f7d6", "#7fb892", "#4a7058", "#a6f04a", "#5fe0c0", "#f0c04a", "#eafff0",
@@ -49,7 +49,7 @@ THEMES = {
     "light": (Palette("#8a6412", "#22262c", "#59616b", "#7c848e", "#1b7a4b", "#1c5fa8", "#b04a10", "#c99a2e",
                       "#eceef1", "#fbfbf9", "#1c5fa8"), "for terminals with a light background"),
 }
-C = replace(THEMES["neon"][0])  # the live colours; set_theme changes them in place
+C = replace(THEMES["gold"][0])  # the live colours; set_theme changes them in place
 
 
 def set_theme(name: str) -> None:
@@ -191,18 +191,16 @@ def logo(width: int) -> list[list[Cell]]:
     fades from bright at the top. Two pixel rows share one terminal row."""
     font = _BIG if width >= 74 else _SMALL if width >= 46 else None
     if font is None:
-        return [[(ch, f"bold {_mix(C.accent, C.glow, i / 6)}") for i, ch in enumerate("ZYRNEXA")]]
+        return [[(ch, f"bold {C.accent if ch in 'EX' else C.text}") for ch in "ZYRNEXA"]]
     gap = 2 if font is _BIG else 1
     tall = len(font["Z"].split())
-    wide = sum(len(font[ch].split()[0]) for ch in "ZYRNEXA") + 6 * gap
     pixels: list[list[str]] = []
     for y in range(tall):
         row: list[str] = []
         for n, ch in enumerate("ZYRNEXA"):
-            for bit in font[ch].split()[y]:
-                base = _mix(C.accent, C.glow, len(row) / max(1, wide - 1))
-                row.append(_mix(_mix(base, C.bright, 0.45), _mix(base, C.page, 0.35), y / (tall - 1)) if bit == "1" else "")
-            row += [""] * (gap if n < 6 else 0)
+            top = C.accent if ch in "EX" else C.text
+            ink = _mix(_mix(top, C.bright, 0.35), _mix(top, C.faint, 0.75), y / (tall - 1))
+            row += [ink if bit == "1" else "" for bit in font[ch].split()[y]] + [""] * (gap if n < 6 else 0)
         pixels.append(row)
     grid = []
     for upper, lower in zip(pixels[::2], pixels[1::2]):
@@ -212,6 +210,33 @@ def logo(width: int) -> list[list[Cell]]:
 
 
 # ---- intro --------------------------------------------------------------------------------------
+def host_facts() -> str:
+    """The machine in a few words, e.g. "Intel Core i5-8250U · 8 threads · 8 GB". Never raises."""
+    name = ""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+            name = winreg.QueryValueEx(key, "ProcessorNameString")[0]
+    except (ImportError, OSError):
+        import platform
+        name = platform.processor()
+    name = re.sub(r"\((R|TM)\)|CPU|@.*|\d+(th|rd|nd|st) Gen", "", name or "CPU", flags=re.I)
+    parts = [" ".join(name.split()) or "CPU", f"{os.cpu_count() or 1} threads"]
+    try:
+        import ctypes
+
+        class Mem(ctypes.Structure):
+            _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in
+                        ("total", "free", "ptotal", "pfree", "vtotal", "vfree", "efree")]
+        m = Mem()
+        m.len = ctypes.sizeof(Mem)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+            parts.append(f"{round(m.total / 2**30)} GB")
+    except (AttributeError, OSError):
+        pass
+    return " · ".join(parts)
+
+
 class Intro:
     """Random 0s and 1s settle into the wordmark, the way the model itself began as random numbers.
     Under it one line fills up with the real loading steps. The model loads in a second thread
@@ -222,10 +247,16 @@ class Intro:
     SHINE_EVERY = 2.8  # after that a glint crosses the wordmark until the model is ready
     TAGLINE = "built from zero · running on your CPU"
 
-    def __init__(self, width: int, animate: bool = True, with_logo: bool = True):
+    HUD_WIDTH = 90  # from this width the intro is the full control-room layout
+
+    def __init__(self, width: int, animate: bool = True, with_logo: bool = True, hud: bool | None = None):
         self.width, self.animate = width, animate
         self.art = logo(width) if with_logo else []
+        self.hud = bool(self.art) and width >= self.HUD_WIDTH if hud is None else hud and bool(self.art) and width >= self.HUD_WIDTH
+        self.host = host_facts() if self.hud else ""
+        self.clock = time.strftime("%H:%M")
         self.done: dict[str, tuple[str, float]] = {}  # step -> (detail, seconds it took)
+        self.at: dict[str, float] = {}  # step -> when it finished, seconds after the start
         self.failed = self.ready = False
         self.t0 = self.step_start = time.perf_counter()
         self.took = 0.0
@@ -233,6 +264,7 @@ class Intro:
     def step(self, key: str, detail: str) -> None:
         now = time.perf_counter()
         self.done[key] = (detail, now - self.step_start)
+        self.at[key] = now - self.t0
         self.step_start = now
 
     def _center(self, t: Text) -> Text:
@@ -291,7 +323,7 @@ class Intro:
             speed = self.done.get("warm", ("", 0))[0].split(" tokens")[0]
             return [Text(), self._center(Text.assemble(("✓ ready", f"bold {C.good}"),
                                                        (f" in {self.took:.1f}s", C.dim), (f"  ·  {size}" if size else "", C.dim),
-                                                       (f"  ·  ⚡ {speed} tok/s" if speed else "", C.glow)))]
+                                                       (f"  ·  ⚡ {speed} tok/s" if speed else "", C.accent)))]
         now = next((k for k, _ in LOAD_STEPS if k not in self.done), None)
         part = 4 if self.width >= 40 else 2
         bar = Text()
@@ -313,8 +345,152 @@ class Intro:
         return self.frame(time.perf_counter() - self.t0)
 
     def frame(self, t: float) -> Group:
+        if self.hud:
+            return self._hud(t)
         head = [*self._logo(t), Text(), self._tagline(t), Text()] if self.art else []
         return Group(*head, *self._progress())
+
+    # -- the control-room layout: status strip, wordmark on a scanned grid, boot log and core panel --
+    def _w(self) -> int:
+        return min(self.width, COLUMN) - 1
+
+    def _grid(self, row: Text, y: int, t: float) -> Text:
+        """Fill the empty cells of a full-width row with a faint dot grid. While loading, a band of
+        light sweeps across it, like a scanner."""
+        out = Text()
+        w = self._w()
+        sweep = ((t * 38) % (w + 30)) - 15 if self.animate and not self.ready else -99
+        plain = row.plain.ljust(w)[:w]
+        styles = [None] * w
+        for span in row.spans:
+            for i in range(max(0, span.start), min(w, span.end)):
+                styles[i] = span.style
+        inked = [x for x, ch in enumerate(plain) if ch != " "]
+        lo, hi = (inked[0] - 1, inked[-1] + 1) if inked else (w, -1)  # dots only around what the row shows
+        for x, ch in enumerate(plain):
+            if ch != " " or lo <= x <= hi:
+                out.append(ch, styles[x] or "")
+            elif x % 3 == 1:
+                near = abs(x - sweep - y * 0.6)
+                ink = _mix(C.accent, C.faint, min(1.0, near / 6)) if near < 6 else _mix(C.faint, C.page, 0.45)
+                out.append("·", ink)
+            else:
+                out.append(" ")
+        return out
+
+    def _strip(self) -> Text:
+        """The status strip on top: name and model on the left, the machine and the time on the right."""
+        w = self._w()
+        left = Text.assemble(("◆ ", C.accent), ("ZYRNEXA", f"bold {C.text}"), (" · core", C.dim))
+        right = Text.assemble((self.host, C.dim), ("  ", ""), (self.clock, C.text))
+        run = max(2, w - left.cell_len - right.cell_len - 4)
+        return Text.assemble(left, " ", gradient("━" * run, C.accent, C.faint), " ", right, " ")[:w]
+
+    def _facts(self) -> dict[str, str]:
+        d = {k: v for k, (v, _) in self.done.items()}
+        net = d.get("network", "")
+        find = lambda pat, text: (re.search(pat, text) or [None, ""])[1]  # noqa: E731
+        return {
+            "params": find(r"([\d.,]+M) parameters", net),
+            "layers": find(r"(\d+) layers", net),
+            "context": find(r"([\d,]+) context", net),
+            "vocab": find(r"([\d,]+)", d.get("vocab", "")),
+            "weights": d.get("weights", ""),
+            "speed": find(r"(\d+) tokens per second", d.get("warm", "")),
+        }
+
+    def _panel(self, title: str, rows: list[Text], width: int, right: str = "") -> list[Text]:
+        top = Text.assemble(("┏━╸", C.accent), (title, f"bold {C.accent}"), ("╺", C.accent))
+        tail = Text.assemble(("╸", C.faint), (right, C.dim), ("╺━┓", C.faint)) if right else Text("━┓", C.faint)
+        top.append(gradient("━" * max(0, width - top.cell_len - tail.cell_len), C.accent, C.faint))
+        top.append(tail)
+        side = _mix(C.accent, C.faint, 0.6)
+        body = []
+        for r in rows:
+            r = r.copy()
+            r.truncate(width - 4, overflow="ellipsis", pad=True)
+            body.append(Text.assemble(("┃ ", side), r, (" ┃", C.faint)))
+        bottom = Text.assemble(("┗", side), gradient("━" * (width - 2), _mix(C.accent, C.faint, 0.6), C.faint), ("┛", C.faint))
+        return [top, *body, bottom]
+
+    def _boot(self, width: int) -> list[Text]:
+        now = next((k for k, _ in LOAD_STEPS if k not in self.done), None)
+        spin = "◐◓◑◒"[int((time.perf_counter() - self.t0) * 8) % 4] if self.animate else "·"
+        rows = []
+        for key, label in LOAD_STEPS:
+            if key in self.done:
+                detail, took = self.done[key]
+                mark, ink, info, tail = ("✓", C.good), C.text, detail, f"{took:5.2f}s"
+            elif key == now:
+                mark = ("×", C.warn) if self.failed else (spin, C.accent)
+                ink, info, tail = C.warn if self.failed else C.bright, "", ""
+            else:
+                mark, ink, info, tail = ("·", C.faint), C.faint, "", ""
+            room = width - 4 - 2 - 22 - 7
+            row = Text.assemble(mark, " ", (f"{label:<22}", ink), (info[:room].ljust(room), C.dim), (f"{tail:>7}", C.faint))
+            rows.append(row)
+        right = f"{len(self.done)}/{len(LOAD_STEPS)}"
+        return self._panel("BOOT SEQUENCE", rows, width, right)
+
+    def _core(self, width: int, t: float) -> list[Text]:
+        f = self._facts()
+
+        def typed(value: str, key: str) -> Text:
+            if not value:
+                return Text("——", C.faint)
+            if self.animate and key in self.at:  # a value types itself in once its step is done
+                shown = int((t - self.at[key]) / 0.025)
+                if shown < len(value):
+                    return Text.assemble((value[:max(0, shown)], f"bold {C.bright}"), ("▌", C.accent))
+            return Text(value, f"bold {C.text}")
+
+        layers = int(f["layers"] or 12)
+        lit = layers if "network" in self.done else 0
+        pulse = int(t * 16) % (layers + 4) if self.animate and "network" in self.done and not self.ready else -1
+        meter = Text()
+        for i in range(layers):
+            meter.append("▮", C.bright if i == pulse else C.accent if i < lit else C.faint)
+        rows = [
+            Text.assemble(("parameters ", C.dim), typed(f["params"], "network")),
+            Text.assemble(("layers     ", C.dim), typed(f["layers"], "network"), " ", meter),
+            Text.assemble(("context    ", C.dim), typed(f"{f['context']} tokens" if f["context"] else "", "network")),
+            Text.assemble(("vocabulary ", C.dim), typed(f"{f['vocab']} pieces" if f["vocab"] else "", "vocab")),
+            Text.assemble(("weights    ", C.dim), typed(f"{f['weights']} · fp32" if f["weights"] else "", "weights")),
+            Text.assemble(("speed      ", C.dim), typed(f"{f['speed']} tok/s" if f["speed"] else "", "warm"),
+                          (" ⚡" if f["speed"] else "", C.accent)),
+        ]
+        return self._panel("CORE", rows, width, "live" if not self.ready else "online")
+
+    def _hud(self, t: float) -> Group:
+        w = self._w()
+        lines = [self._strip(), self._grid(Text(), 0, t)]
+        for y, row in enumerate(self._logo(t)):
+            lines.append(self._grid(row, y + 1, t))
+        lines.append(self._grid(self._tagline(t), len(self.art) + 1, t))
+        lines.append(self._grid(Text(), len(self.art) + 2, t))
+        left_w = (w - 2) * 13 // 20
+        boot, core = self._boot(left_w), self._core(w - 2 - left_w, t)
+        for a, b in zip(boot, core):
+            lines.append(Text.assemble(a, "  ", b))
+        done = len(self.done) / len(LOAD_STEPS)
+        if self.ready:
+            size = self.done.get("network", ("", 0))[0]
+            last = Text.assemble(("✓ ready", f"bold {C.good}"), (f" in {self.took:.1f}s", C.dim),
+                                 (f"  ·  {size}" if size else "", C.dim), ("  ·  ", C.dim), ("ONLINE", f"bold {C.accent}"))
+        else:
+            cells = 30
+            full = round(cells * done)
+            bar = Text()
+            for i in range(cells):
+                bar.append("▰" if i < full else "▱", _mix(C.accent, C.glow, i / (cells - 1)) if i < full else C.faint)
+            now = next((lab for k, lab in LOAD_STEPS if k not in self.done), "")
+            last = Text.assemble(bar, (f" {done:4.0%}  ", C.text), ("× " if self.failed else "", C.warn),
+                                 (now, C.warn if self.failed else C.dim))
+        pad = max(0, (w - last.cell_len) // 2)
+        lines.append(Text.assemble(" " * pad, last))
+        for ln in lines:
+            ln.truncate(w)
+        return Group(*lines)
 
     def play(self, console: Console, load):
         """Run load(on_step) while drawing. Returns its result, or raises its error."""
@@ -466,21 +642,21 @@ class StreamView:
                                for k, r in enumerate(rows))
 
     def _header(self) -> Text:
-        return frame_edge(self.width, "┏┓", Text(self.title, f"bold {C.accent}"), Text.assemble(("◆ ", C.glow), gradient("ZYRNEXA", C.dim, C.glow)))
+        return frame_edge(self.width, "┏┓", Text(self.title, f"bold {C.accent}"), Text.assemble(("◆ ", C.accent), gradient("ZYRNEXA", C.dim, C.glow)))
 
     def _status(self) -> Text:
         """The bottom edge while writing: how far along it is."""
         n, secs = self.stats.new_tokens, time.perf_counter() - self.t0
         dots = "◐◓◑◒"[int(secs * 8) % 4]
         if not n:
-            return frame_edge(self.width, "┗┛", Text.assemble((dots, C.glow), (" reading your prompt", C.dim)))
+            return frame_edge(self.width, "┗┛", Text.assemble((dots, C.accent), (" reading your prompt", C.dim)))
         full = min(12, round(12 * n / max(1, self.limit)))
         scan = int(secs * 14) % 16 - 2  # a bright cell runs along the bar
         bar = Text()
         for i in range(12):
             bar.append("▰" if i < full else "▱", C.bright if i == scan else _mix(C.accent, C.glow, i / 11) if i < full else C.faint)
         return frame_edge(self.width, "┗┛", Text.assemble(
-            (dots, C.glow), (" writing ", C.dim), bar, (f" {n} tok", C.dim), (f" · {n / max(secs, 1e-6):.0f} tok/s", C.glow)),
+            (dots, C.accent), (" writing ", C.dim), bar, (f" {n} tok", C.dim), (f" · {n / max(secs, 1e-6):.0f} tok/s", C.accent)),
             Text("ctrl+c stops", C.dim))
 
     def __rich__(self) -> Group:
@@ -526,7 +702,7 @@ class StreamView:
             facts.append(f"{st.sure:.0%} sure")
         right = Text(" · ".join(facts), C.dim)
         if st.accepted:
-            right.append(f" · ⚡{st.accepted} ahead", C.glow)
+            right.append(f" · ⚡{st.accepted} ahead", C.accent)
         self.console.print(frame_edge(self.width, "┗┛", Text(f"{mark} {STOP_WORDS.get(stop, stop)}", ink), right),
                            soft_wrap=True)
         if not self.hint:
@@ -555,11 +731,6 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, consol
     from prompt_toolkit.layout import Dimension, HSplit, VSplit, Window
     from prompt_toolkit.styles import DynamicStyle
     from prompt_toolkit.styles import Style as PromptStyle
-    from prompt_toolkit.widgets.base import Border
-
-    # the input box gets the same heavy corners as the answer frames
-    Border.HORIZONTAL, Border.VERTICAL = "━", "┃"
-    Border.TOP_LEFT, Border.TOP_RIGHT, Border.BOTTOM_LEFT, Border.BOTTOM_RIGHT = "┏", "┓", "┗", "┛"
 
     class Commands(Completer):
         paths = PathCompleter(expanduser=True)
@@ -598,9 +769,9 @@ def make_prompt(sess, commands: list[tuple[str, str]], history_file: str, consol
     def toolbar():
         width = console.width - 1
         left = [("", "  "), (f"bg:{mode_color(sess.mode)} fg:{C.page} bold", f" {sess.mode} "),
-                (C.glow, "  ◆ "), ("", f"{sess.model_name} · temp {sess.s.temperature:g} · max {sess.s.max_new_tokens}")]
+                (C.accent, "  ◆ "), ("", f"{sess.model_name} · temp {sess.s.temperature:g} · max {sess.s.max_new_tokens}")]
         if getattr(sess, "speeds", None):
-            left.append((C.glow, f" · ⚡ {sess.speeds[-1][2]:.0f} tok/s"))
+            left.append((C.accent, f" · ⚡ {sess.speeds[-1][2]:.0f} tok/s"))
         hint = "/ for commands  "
         gap = width - sum(len(t) for _, t in left) - len(hint) - 1
         return left + [("class:hint", " " * gap + hint)] if gap >= 2 else left

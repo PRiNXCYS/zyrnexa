@@ -66,20 +66,28 @@ def test_intro_shows_the_failed_step_and_raises():
     assert "× Open the weights" in con.export_text()
 
 
-@pytest.mark.parametrize("width", [30, 42, 100])
+@pytest.mark.parametrize("width", [30, 42, 89, 100, 160])
 def test_intro_never_wraps(width):
-    """A wrapped frame would leave torn copies of itself on screen."""
+    """A wrapped frame, or one that changes height, would leave torn copies of itself on screen."""
     intro = ui.Intro(width)
-    for key, _ in LOAD_STEPS:
-        intro.step(key, "a rather long detail about this step")
-    for t in (0, 0.5, 1.3, 1.9, 5.0):
-        con = make(width)
-        con.print(intro.frame(t))
-        assert len(con.export_text().splitlines()) == len(intro.art) + 5
+    heights = set()
+    for n, (key, _) in enumerate([("", "")] + LOAD_STEPS):
+        if key:
+            intro.step(key, "a rather long detail about this step " * 3)
+        for t in (0, 0.5, 1.3, 1.9, 5.0):
+            con = make(width)
+            con.print(intro.frame(t))
+            lines = con.export_text().splitlines()
+            heights.add(len(lines))
+            assert all(len(ln) <= width for ln in lines)
     intro.ready, intro.animate = True, False
     con = make(width)
     con.print(intro.frame(9))
-    assert len(con.export_text().splitlines()) == len(intro.art) + 5
+    heights.add(len(con.export_text().splitlines()))
+    assert len(heights) == 1
+    assert intro.hud == (width >= ui.Intro.HUD_WIDTH)
+    if not intro.hud:
+        assert heights == {len(intro.art) + 5}
 
 
 def taped(width):
