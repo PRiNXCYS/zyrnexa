@@ -119,6 +119,61 @@ it will see far fewer, so the real risk is undertraining, not memorizing. Rules:
 repeats of any source at 4 passes or fewer, watch train vs val loss every eval, and stop
 or add data if the gap grows.
 
+### Getting more out of ~3B (added 2026-12-27)
+
+1. **Train longer, not just wider:** compute is the bottleneck, so any grant (TRC, CloudRift)
+   helps V9 more than any trick.
+2. **Best-half cooldown:** filter V8's 17.6B tokens down to the top-quality half and use it,
+   with the AI-written lessons, in V9's final cooldown phase.
+3. **Grow gradually:** V8 → ~2B → ~3B instead of one jump, so new parts learn with less waste.
+4. **Fix V8's TPU speed first:** V8 runs at ~10% of peak; profiling and faster saves raise
+   tokens per week, which attacks undertraining directly.
+
+### Skill map (topic map for the lesson generator, added 2026-12-27)
+
+**Coding skills**
+1. Debugging: error message + code in, fix out (real stack traces: Python, JS, Java, Rust)
+2. Reading code: explain an unfamiliar function or file
+3. Refactoring: messy → clean, same tests still pass
+4. Writing tests: unit tests, edge cases, test-driven development
+5. Git: commit messages, merge conflicts, reading diffs
+6. Cross-language: the same program in Python, Rust, Go
+7. Performance: slow → fast code, with Big-O explained
+8. Algorithms and data structures, with step-by-step reasoning
+9. APIs and frameworks: Next.js, React, Django, FastAPI, Supabase, Flutter, Godot
+10. Databases: schema design, migrations, query tuning, row-level security (head start for V10)
+11. DevOps: Docker, CI/CD, Linux admin, Nginx, cloud setup
+12. Docs to code: official documentation + a task → working code
+
+**Defensive security skills**
+1. Secure code review: spot, explain, fix (OWASP Top 10, CWE Top 25)
+2. Log analysis: web, Windows Event, Linux auth logs
+3. Detection rules: Sigma, YARA, Suricata, Snort from an attack description
+4. Incident response: playbooks, timelines, containment
+5. Malware analysis basics: read assembly/decompiled code, explain behaviour
+   (analysis only, never writing malware)
+6. Network analysis: PCAP traffic, scans, beacons, exfiltration
+7. Cloud security: S3 misconfigs, IAM mistakes, Kubernetes hardening
+8. Hardening: CIS benchmarks, firewall rules, SSH/server lockdown
+9. Threat intel: MITRE ATT&CK mapping
+10. Crypto basics: weak crypto, proper hashing, TLS mistakes
+11. Phishing analysis: headers, links, social engineering signs
+12. Security for AI: prompt injection, model safety
+
+**Authorized offensive skills (CTF/lab context only)**
+1. CTF walkthroughs: web, crypto, reversing, forensics, pwn
+2. Pentest methodology: recon, enumeration, reporting
+3. Bug bounty reports: clear, responsible write-ups
+
+**Thinking habits (in every lesson type)**
+1. Plan, then code
+2. Self-check: write, run tests, fix
+3. Explain why, not just the result
+4. Say "I don't know" when uncertain
+
+**Top 5 priority** (most common in real work and easiest to verify automatically):
+debugging, secure code review, writing tests, log analysis + detection rules, self-check loop.
+
 ## Training stages
 
 1. **Grow** V8 final checkpoint to ~3B (function-preserving depth/width growth, as V6→V7).
