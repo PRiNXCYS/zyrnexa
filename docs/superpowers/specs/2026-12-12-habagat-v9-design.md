@@ -93,6 +93,32 @@ coding + security exams, runs fast on Prince's laptop, and Prince uses it for re
   immediately when V8 ends.
 - Reuse V8 pipeline: dedup, secret/PII scrub, decontamination, 128k tokenizer.
 
+### New data for V9 (added 2026-12-27, Prince approved)
+
+**More programming languages** (licence-clean sources such as The Stack v2):
+- Systems: Rust, Go, C++, Zig
+- Mobile and apps: Kotlin, Swift, Dart (Flutter)
+- Web: more PHP, Ruby, Vue/Svelte, CSS
+- Security work: PowerShell, Bash, YARA rules, Sigma rules, x86/ARM assembly
+- Data and infrastructure: more SQL dialects, Terraform, Dockerfiles, Kubernetes YAML,
+  GitHub Actions
+- Game dev: GDScript, C#, Lua
+
+**New lesson types:**
+- Textbook-style lessons, AI-written, with every code sample run before it is kept
+- Code review pairs: buggy code, then the fix, then why
+- Security write-ups: CVE explanations, CTF solutions, log and phishing analysis
+- Recent docs and changelogs, so V9 knows current library versions
+- Math and logic exercises, to help reasoning in code
+
+**Not in V9:** Bisaya, Tagalog and other PH languages. They belong to the separate PH
+translator line.
+
+**Overfitting check:** a ~3B model would want ~60B tokens to be fully trained. On free TPU
+it will see far fewer, so the real risk is undertraining, not memorizing. Rules: keep
+repeats of any source at 4 passes or fewer, watch train vs val loss every eval, and stop
+or add data if the gap grows.
+
 ## Training stages
 
 1. **Grow** V8 final checkpoint to ~3B (function-preserving depth/width growth, as V6→V7).
@@ -118,7 +144,7 @@ episodes; short paper on the V8-vs-V9 experiment.
 
 ## Later
 
-Memory · image input → Silay · voice · web search · VS Code plugin · Bisaya/Tagalog ·
+Memory · image input → Silay · voice · web search · VS Code plugin ·
 phone build · V9-Ultra / larger own models when compute allows · Datu router (from V8) +
 Alon, Bituin, Silay.
 
