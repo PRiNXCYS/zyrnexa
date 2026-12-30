@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import faulthandler
+import functools
 import json
 import math
 import os
@@ -42,6 +43,10 @@ sys.path.insert(0, str(HERE))
 from train_v8 import FIM_IDS, TokenSource, load_parts  # noqa: E402,F401  (also puts model/v8 + tokenizer/v8 on sys.path)
 from model_v8 import PRESETS, ZyrnexaConfigV8, ZyrnexaModelV8  # noqa: E402
 from tokenizer_v8 import ZyrnexaTokenizerV8  # noqa: E402
+import fast_v8  # noqa: E402  (speed paths; every one off by default)
+
+if os.environ.get("ZX_EXTRA_PATH"):   # the runner's private JAX for --attn flash: appended, never shadows the image
+    sys.path.append(os.environ["ZX_EXTRA_PATH"])
 
 OOM_EXIT, STALL_EXIT, NAN_EXIT, DEVICE_EXIT = 3, 4, 2, 5
 GPU_TOKENS_PER_STEP = 1024 * 1 * 32   # GPU sessions: ctx 1024 x micro 1 x accum 32
@@ -90,12 +95,34 @@ def val_sets(sources, ctx, windows):
 
 # ---------------------------------------------------------------- sharded model maths
 class Sharded:
-    def __init__(self, model: ZyrnexaModelV8, mesh, xs, n_dev: int, remat: bool):
+    def __init__(self, model: ZyrnexaModelV8, mesh, xs, n_dev: int, remat: bool, attn: str = "sdpa",
+                 loss: str = "plain", chunk: int = 256, remat_layers: int = -1, emb_rows: int = 0,
+                 mtp_stride: int = 1, emb_shard: str = "rows"):
         self.m, self.mesh, self.xs, self.n, self.remat = model, mesh, xs, n_dev, remat
         from torch_xla.utils.checkpoint import checkpoint as xla_checkpoint  # noqa: PLC0415
         self.ckpt = xla_checkpoint
+        n_layers = model.config.n_layers
+        self.attn, self.loss_mode, self.chunk = attn, loss, chunk
+        self.mtp_stride = max(1, mtp_stride)
+        self.emb_rows = emb_rows   # >0: embedding lookups of this many rows each (the s1-s9 micro-batch shape)
+        # "cols": the embedding table is split over the cores by its d_model columns instead of its vocab rows, so
+        # the lookup's scatter-add backward stays on each core (every core holds all rows: no cross-core duplicates)
+        if emb_shard not in ("rows", "cols"):
+            raise ValueError(f"unknown --emb-shard {emb_shard}")
+        self.emb_shard, self.emb_param = emb_shard, None
+        self.remat_layers = n_layers if remat_layers < 0 else min(remat_layers, n_layers)
+        if attn not in ("sdpa", "flash") or loss not in ("plain", "fused"):
+            raise ValueError(f"unknown --attn {attn} / --loss {loss}")
+        if (attn != "sdpa" or loss != "plain" or self.remat_layers != n_layers) and model.config.dropout != 0:
+            raise ValueError("the speed paths assume dropout 0 (V8 trains with dropout 0)")
+        self.core = fast_v8.make_flash_core(mesh) if attn == "flash" else fast_v8.sdpa_core
+        # the plain path below is the s1-s9 code, kept byte-for-byte; any flag switches to forward_fast
+        self.fast = (attn != "sdpa" or loss != "plain" or self.remat_layers != n_layers or emb_rows > 0 or self.mtp_stride > 1
+                     or emb_shard != "rows")
 
     def spec(self, t: torch.Tensor):
+        if self.emb_shard == "cols" and self.emb_param is not None and t is self.emb_param and t.shape[1] % self.n == 0:
+            return (None, "fsdp")
         if t.dim() >= 2 and t.shape[0] % self.n == 0:
             return ("fsdp",) + (None,) * (t.dim() - 1)
         return None
@@ -109,8 +136,11 @@ class Sharded:
     def batch_spec(self, t: torch.Tensor):
         return self.shard(t, ("fsdp",) + (None,) * (t.dim() - 1))
 
-    def forward(self, idx, targets=None, doc_ids=None, want_logits=False):
-        """Same maths as ZyrnexaModelV8.forward (tested equal), plus sharding hints + XLA rematerialisation."""
+    def forward(self, idx, targets=None, doc_ids=None, want_logits=False, groups=1):
+        """Same maths as ZyrnexaModelV8.forward (tested equal), plus sharding hints + XLA rematerialisation.
+        groups > 1: the micro-batch holds `groups` sampler draws; the loss is the mean of the per-draw means."""
+        if self.fast or groups != 1:
+            return self.forward_fast(idx, targets, doc_ids, want_logits, groups)
         m, cfg = self.m, self.m.config
         t = idx.size(1)
         x = self.batch_spec(m.tok_emb(idx))
@@ -146,6 +176,70 @@ class Sharded:
             parts["mtp"] = mtp.detach()
         return (logits if want_logits else None), loss, parts
 
+    def embed(self, idx):
+        """tok_emb(idx). With emb_rows > 0 the lookup runs as separate (emb_rows, T) lookups, joined on the batch dim:
+        the same numbers, but the TPU partitions each lookup (and its scatter-add backward) exactly like the s1-s9
+        micro-batch, instead of one big lookup (s10: batch 64 in one lookup -> tok_emb gradient 135% off on TPU)."""
+        r, b = self.emb_rows, idx.size(0)
+        if self.emb_shard == "cols" or r <= 0 or b <= r or b % r:
+            return self.batch_spec(self.m.tok_emb(idx))
+        parts = [self.batch_spec(self.m.tok_emb(self.shard(idx[i:i + r], ("fsdp", None)))) for i in range(0, b, r)]
+        return self.batch_spec(torch.cat(parts, 0))
+
+    def forward_fast(self, idx, targets, doc_ids, want_logits, groups):
+        """The speed paths (fast_v8.py): same objective as forward(); see tests_fast_v8.py for the equality checks."""
+        m, cfg = self.m, self.m.config
+        t = idx.size(1)
+        x = self.embed(idx)
+        cos, sin = m.rope_cos[:t], m.rope_sin[:t]
+        if self.attn == "flash":
+            if not fast_v8.flash_matches_masks(cfg, t):
+                raise ValueError(f"--attn flash needs window >= ctx ({cfg.window} < {t}): the kernel has no window")
+            local = glob = None
+            seg = self.shard(fast_v8.segment_ids(doc_ids), ("fsdp", None))
+        else:
+            local, glob = m.masks(t, idx.device, doc_ids)
+            local, glob, seg = self.batch_spec(local), self.batch_spec(glob), None
+        for i, block in enumerate(m.blocks):
+            mask = glob if block.is_global else local
+            fn = functools.partial(fast_v8.block_forward, block, core=self.core)
+            if self.remat and m.training and i < self.remat_layers:
+                x = self.ckpt(fn, x, mask, seg, cos, sin)
+            else:
+                x = fn(x, mask, seg, cos, sin)
+            x = self.batch_spec(x)
+        if targets is None:
+            return self.batch_spec(m.head(m.norm_f(x))), None, {}
+        if self.loss_mode == "fused":
+            head_spec = self.spec(m.head.weight)
+            loss, parts = fast_v8.fused_losses(m, x, targets, groups, self.chunk, spec=self.batch_spec,
+                                               wspec=(lambda g: self.shard(g, head_spec)) if head_spec else None,
+                                               mtp_stride=self.mtp_stride)
+            return None, loss, parts
+        # plain head, but each token weighted so the loss is the mean of the per-draw means
+        logits = self.batch_spec(m.head(m.norm_f(x)))
+        v = logits.size(-1)
+        w = fast_v8.group_weights(targets, groups)
+        nll = F.cross_entropy(logits.float().view(-1, v), targets.view(-1), ignore_index=-100, reduction="none")
+        ce = (nll * w.view(-1)).sum()
+        loss, parts = ce, {"ce": ce.detach()}
+        if cfg.z_loss > 0:
+            z = (torch.logsumexp(logits.float().view(-1, v), dim=-1).pow(2) * w.view(-1)).sum()
+            loss = loss + cfg.z_loss * z
+            parts["z"] = z.detach()
+        if len(m.mtp) and cfg.mtp_weight > 0:
+            total = 0.0
+            for k, adapter in enumerate(m.mtp, start=1):
+                xk, tk = fast_v8.mtp_slice(x, targets, k, self.mtp_stride)
+                hk = m.norm_f(xk + adapter(xk))
+                lk = self.batch_spec(m.head(hk))
+                nk = F.cross_entropy(lk.float().reshape(-1, v), tk.reshape(-1), ignore_index=-100, reduction="none")
+                total = total + (nk * fast_v8.group_weights(tk, groups).reshape(-1)).sum()
+            mtp = total / len(m.mtp)
+            loss = loss + cfg.mtp_weight * mtp
+            parts["mtp"] = mtp.detach()
+        return (logits if want_logits else None), loss, parts
+
 
 def move_sharded(model, dev, sh: Sharded) -> None:
     """Move every parameter to the XLA device one at a time and shard it at once (never the whole model
@@ -155,6 +249,8 @@ def move_sharded(model, dev, sh: Sharded) -> None:
             if p is None:
                 continue
             q = torch.nn.Parameter(p.detach().to(dev), requires_grad=p.requires_grad)
+            if mod is model.tok_emb and name == "weight":
+                sh.emb_param = q           # spec() recognises the table by identity (head.weight has the same shape)
             sh.shard(q)
             mod._parameters[name] = q
     model.rope_cos = model.rope_cos.to(dev)
@@ -207,11 +303,15 @@ def _gather_one(t: torch.Tensor, n_dev: int) -> torch.Tensor:
     spec = torch_xla._XLAC._get_xla_sharding_spec(t)
     if GATHER["mode"] == "cpu" or not spec.startswith("{devices="):
         return t.cpu()   # replicated / unannotated: a plain copy, no compile (measured)
-    if not spec.startswith(f"{{devices=[{n_dev},1"):
+    if spec.startswith(f"{{devices=[{n_dev},1"):
+        dim = 0
+    elif spec.startswith(f"{{devices=[1,{n_dev}]"):
+        dim = 1                    # --emb-shard cols: the embedding table and its moments
+    else:
         raise RuntimeError(f"unexpected sharding {spec} for shape {tuple(t.shape)}")
     shards = torch_xla._XLAC._get_local_shards([t])[0]
     parts = sorted(shards, key=lambda sd: int(str(sd[1]).rsplit(":", 1)[-1]))
-    full = torch.cat([sd[0] for sd in parts], 0)
+    full = torch.cat([sd[0] for sd in parts], dim)
     if full.shape != t.shape:
         raise RuntimeError(f"gathered shape {tuple(full.shape)} != {tuple(t.shape)}")
     return full
@@ -280,6 +380,9 @@ def main() -> int:
     ap.add_argument("--val-windows", type=int, default=16, help="windows per val source (multiple of the core count)")
     ap.add_argument("--save-every-min", type=float, default=45)
     ap.add_argument("--max-steps", type=int, default=10**9)
+    ap.add_argument("--decay-steps", type=int, default=0, help="cool-down: lr falls to 0 over this many steps from "
+                    "where the session resumes, then the run ends (0 = off, constant lr)")
+    ap.add_argument("--decay-start", type=int, default=-1, help="step the cool-down starts at (-1 = where this run resumes)")
     ap.add_argument("--time-budget-h", type=float, default=8.0)
     ap.add_argument("--save-reserve-min", type=float, default=12, help="stop this long before the budget to save")
     ap.add_argument("--seed", type=int, default=1234)
@@ -289,7 +392,33 @@ def main() -> int:
     ap.add_argument("--watchdog-min", type=float, default=50, help="exit if no step finishes for this long")
     ap.add_argument("--log-every", type=int, default=10)
     ap.add_argument("--expect-devices", type=int, default=0, help="exit 5 if the core count differs (0 = any)")
+    # ---- speed paths (fast_v8.py); all off by default = the s1-s9 behaviour
+    ap.add_argument("--draw", type=int, default=0, help="sequences per sampler draw (0 = --batch). A micro-batch is "
+                    "batch/draw draws scored as the mean of per-draw means: --draw 16 keeps the 16x4 data AND objective")
+    ap.add_argument("--attn", default="sdpa", choices=["sdpa", "flash"], help="flash = Pallas kernel, causal + doc ids")
+    ap.add_argument("--loss", default="plain", choices=["plain", "fused"], help="fused = chunked head+CE, no logits in HBM")
+    ap.add_argument("--loss-chunk", type=int, default=0, help="sequence chunk for --loss fused (0 = auto: "
+                    "512 token rows per core, e.g. 256 at batch 16, 64 at batch 64)")
+    ap.add_argument("--remat-layers", type=int, default=-1, help="rematerialise only the first N blocks (-1 = all)")
+    ap.add_argument("--emb-rows", type=int, default=0, help="embedding lookup in chunks of this many rows (0 = one "
+                    "lookup); set to the sampler draw so a big micro-batch embeds like the s1-s9 micro-batches")
+    ap.add_argument("--emb-shard", default="rows", choices=["rows", "cols"], help="split the embedding table over the "
+                    "cores by vocab rows (s1-s11) or by d_model columns (scatter-add backward stays on each core)")
+    ap.add_argument("--mtp-stride", type=int, default=1, help="MTP loss on every N-th position from a random offset "
+                    "(unbiased, 1/N of the extra-head cost; 1 = all positions, the s1-s11 objective)")
+    ap.add_argument("--prefetch", type=int, default=0, help="sampler draws made ahead on a background thread (0 = off)")
+    ap.add_argument("--fuse-opt", action="store_true", help="optimizer step in the same graph as the last micro-batch")
+    ap.add_argument("--save-local", action="store_true", help="periodic saves stay in --tmp-dir (fast disk); "
+                    "the final/exit save and one every --out-every-min go to --out (s8: 4 of 12 moves took 16-23 min)")
+    ap.add_argument("--out-every-min", type=float, default=150, help="with --save-local: a periodic save still goes "
+                    "to --out this often, so a hard session kill loses at most this much")
+    ap.add_argument("--xla-cache", default="", help="persistent XLA compile cache dir (shared by bench + training)")
+    ap.add_argument("--bench-steps", type=int, default=0, help="speed test: 3 warm-up + N timed steps, no eval/saves")
+    ap.add_argument("--bench-json", default="", help="speed-test result file")
+    ap.add_argument("--gate-dump", default="", help="with --bench-steps: per-step losses + step-1 per-tensor grad norms")
     a = ap.parse_args()
+    if a.gate_dump:
+        a.log_every = 1
 
     t0 = time.time()
     out = Path(a.out)
@@ -333,6 +462,12 @@ def main() -> int:
     import torch_xla.distributed.spmd as xs  # noqa: PLC0415
     import torch_xla.runtime as xr  # noqa: PLC0415
 
+    if a.xla_cache:
+        try:
+            xr.initialize_cache(a.xla_cache, readonly=False)
+            print(f"XLA compile cache: {a.xla_cache}", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"XLA compile cache unavailable ({str(e)[:200]}); compiling without it", flush=True)
     try:
         xr.use_spmd()
         n_dev = xr.global_runtime_device_count()
@@ -349,8 +484,11 @@ def main() -> int:
         return DEVICE_EXIT
     print(f"torch {torch.__version__} | torch_xla {torch_xla.__version__} | {os.environ.get('PJRT_DEVICE')} x{n_dev} (SPMD)",
           flush=True)
-    if a.batch % n_dev or a.val_windows % a.batch:
-        raise SystemExit(f"--batch {a.batch} and --val-windows {a.val_windows} must be: batch a multiple of {n_dev} cores, val windows a multiple of batch")
+    draw = a.draw or a.batch
+    if a.batch % n_dev or draw % n_dev or a.batch % draw or a.val_windows % draw:
+        raise SystemExit(f"--batch {a.batch}, --draw {draw}, --val-windows {a.val_windows}: batch and draw must be "
+                         f"multiples of {n_dev} cores, batch a multiple of draw, val windows a multiple of draw")
+    groups = a.batch // draw
 
     def compiles():
         d = met.metric_data("CompileTime")
@@ -404,15 +542,18 @@ def main() -> int:
         tp = phase("load_state_dict", tp)
 
     # ---- move to TPU, one tensor at a time, sharded right away
-    sh = Sharded(model, mesh, xs, n_dev, remat=not a.no_remat)
+    a.loss_chunk = a.loss_chunk or max(16, 512 * n_dev // a.batch)
+    sh = Sharded(model, mesh, xs, n_dev, remat=not a.no_remat, attn=a.attn, loss=a.loss, chunk=a.loss_chunk,
+                 remat_layers=a.remat_layers, emb_rows=a.emb_rows, mtp_stride=a.mtp_stride, emb_shard=a.emb_shard)
     move_sharded(model, dev, sh)
     xm.wait_device_ops()
     tp = phase("weights -> TPU", tp)
     opt = ShardedAdamW(model, sh, a.lr, wd=a.weight_decay)
     if moments is not None:
         for n, _, _ in opt.params:
-            opt.m[n] = sh.shard(moments["m"][n].float().to(dev), sh.spec(opt.m[n]))
-            opt.v[n] = sh.shard(moments["v"][n].float().to(dev), sh.spec(opt.v[n]))
+            ps = sh.spec(dict(model.named_parameters())[n])          # moments are split like their parameter
+            opt.m[n] = sh.shard(moments["m"][n].float().to(dev), ps)
+            opt.v[n] = sh.shard(moments["v"][n].float().to(dev), ps)
         opt.t = opt_t
         del moments
     xm.mark_step()
@@ -429,17 +570,27 @@ def main() -> int:
     print(f"on device, sharded {sum(1 for _, p in model.named_parameters() if sh.spec(p))}/"
           f"{sum(1 for _ in model.named_parameters())} tensors | {time.time()-t0:.0f}s", flush=True)
 
-    sampler = StaticSampler(train_src, weights, a.ctx, a.batch, a.seed + step, a.fim_rate)
+    sampler = StaticSampler(train_src, weights, a.ctx, draw, a.seed + step, a.fim_rate)
+    source = fast_v8.Prefetcher(sampler, a.prefetch) if a.prefetch > 0 else sampler
     vsets = val_sets(val_src, a.ctx, a.val_windows)
     tokens_per_step = a.ctx * a.batch * a.grad_accum
     byte_len_d = byte_len.to(dev)
+    speed = {"draw": draw, "groups": groups, "attn": a.attn, "loss": a.loss, "loss_chunk": a.loss_chunk, "mtp_stride": a.mtp_stride,
+             "remat_layers": sh.remat_layers if not a.no_remat else 0, "prefetch": a.prefetch, "fuse_opt": a.fuse_opt,
+             "save_local": a.save_local, "emb_rows": a.emb_rows,
+             "emb_shard": a.emb_shard}
     log({"event": "start", "step": step, "tokens_seen": tokens_seen, "opt_start": opt_start, "optimizer": OPT_NAME, "tokens_per_step": tokens_per_step,
          "batch": a.batch, "grad_accum": a.grad_accum, "remat": not a.no_remat, "cores": n_dev, "ctx": a.ctx,
-         "params": model.num_parameters(), "resume": resume_path, "lr": a.lr, "warmup": a.warmup})
+         "params": model.num_parameters(), "resume": resume_path, "lr": a.lr, "warmup": a.warmup, "speed": speed,
+         "bench_steps": a.bench_steps})
+
+    hbm_state = {"failed": False}
 
     def hbm_info():
-        """HBM use. xm.get_memory_info(dev) raises RuntimeError under SPMD (dev is the virtual SPMD device),
-        so ask the real cores; on failure log the error text so the next session can be fixed."""
+        """HBM use. xm.get_memory_info(dev) raises RuntimeError under SPMD (dev is the virtual SPMD device), and
+        so do the per-core names (s10/s11 logs). After the first failure: a short note, no more tries or stack text."""
+        if hbm_state["failed"]:
+            return "n/a (SPMD: no memory API for the virtual device)"
         errs = []
         try:
             return {k: v for k, v in xm.get_memory_info(dev).items()}
@@ -451,10 +602,20 @@ def main() -> int:
                 return {"core": name, **{k: v for k, v in dict(info).items()}}
             except Exception as e:  # noqa: BLE001
                 errs.append(f"{name}: {str(e)[:150]}")
-        return "n/a | " + " | ".join(errs)
+        hbm_state["failed"] = True
+        print("HBM info unavailable under SPMD (logged once): " + " | ".join(e.split("\n")[0] for e in errs), flush=True)
+        return "n/a (SPMD: no memory API for the virtual device)"
+
+    decay_start = a.decay_start if a.decay_start >= 0 else step  # fixed, so a retry mid-way keeps the same curve
+    if a.decay_steps > 0:
+        a.max_steps = min(a.max_steps, decay_start + a.decay_steps)
+        print(f"cool-down: lr {a.lr:g} -> 0 over steps {decay_start}..{a.max_steps} (1 - sqrt)", flush=True)
 
     def lr_at(s):
-        return a.lr * min(1.0, (s - opt_start + 1) / max(1, a.warmup))
+        lr = a.lr * min(1.0, (s - opt_start + 1) / max(1, a.warmup))
+        if a.decay_steps > 0:  # WSD cool-down, the shape that gave V7 its 1.99 -> 1.89 drop
+            lr *= max(0.0, 1.0 - math.sqrt(min(1.0, (s - decay_start) / a.decay_steps)))
+        return lr
 
     def to_dev(*ts):
         return [sh.batch_spec(t.to(dev)) for t in ts]
@@ -465,8 +626,8 @@ def main() -> int:
         res = {}
         for name, (x_all, y_all, d_all) in vsets.items():
             rows = []
-            for c0 in range(0, x_all.size(0), a.batch):   # same micro-batch as training: an OOM retry shrinks eval too
-                x, y, d = to_dev(x_all[c0:c0 + a.batch], y_all[c0:c0 + a.batch], d_all[c0:c0 + a.batch])
+            for c0 in range(0, x_all.size(0), draw):   # one draw per chunk (= the training micro-batch unless --draw)
+                x, y, d = to_dev(x_all[c0:c0 + draw], y_all[c0:c0 + draw], d_all[c0:c0 + draw])
                 logits, _, _ = sh.forward(x, doc_ids=d, want_logits=True)
                 nats = F.cross_entropy(logits.float().view(-1, logits.size(-1)), y.view(-1), ignore_index=-100,
                                        reduction="none").view(y.shape)
@@ -505,11 +666,26 @@ def main() -> int:
                 "tokenizer_vocab": tok.vocab_size,
                 "trainer": "train_v8_tpu"}
 
-    writer = {"thread": None}
+    writer = {"thread": None, "out_t": time.time()}   # out_t: last save sent to --out (--save-local timer)
 
-    def _write(state, size, tag, step_, ts, gather_s):
+    def _write(state, size, tag, step_, ts, gather_s, to_out=True):
         """Runs in a background thread: serialise + move into the output dir while training continues.
-        s1: 3 of 9 saves took 22-31 min (disk), all of it blocking training."""
+        s1: 3 of 9 saves took 22-31 min (disk), all of it blocking training.
+        to_out=False (--save-local): stay on the fast tmp disk; the final/exit save (or the runner) moves it."""
+        if not to_out:
+            try:
+                t1 = time.time()
+                part, dst = Path(a.tmp_dir) / f"{tag}.pt.part", Path(a.tmp_dir) / f"{tag}.pt"
+                part.parent.mkdir(parents=True, exist_ok=True)
+                torch.save(state, part)
+                os.replace(part, dst)
+                log({"event": "saved", "step": step_, "gb": round(size / 1e9, 2), "sec": round(time.time() - ts, 1),
+                     "gather_s": round(gather_s, 1), "write_s": round(time.time() - t1, 1), "local": True,
+                     "path": str(dst)})
+            except Exception as e:  # noqa: BLE001
+                traceback.print_exc()
+                log({"event": "save_failed", "step": step_, "msg": str(e)[:500], "local": True})
+            return
         try:
             final = out / f"{tag}.pt"
             tmp_dir = Path(a.tmp_dir) if a.tmp_dir else out
@@ -552,9 +728,12 @@ def main() -> int:
             print(f"background save finished after {time.time() - tw:.0f}s wait", flush=True)
         writer["thread"] = None
 
-    def save(tag="latest", block=False):
+    def save(tag="latest", block=False, final=True):
         """Gather the state to host RAM (blocking, consistent), then write it in a background thread.
-        block=True waits for the write (self-check, end of session, error exits)."""
+        block=True waits for the write (self-check, end of session, error exits).
+        final=False with --save-local: the file stays in --tmp-dir (fast); final saves always reach --out."""
+        if a.bench_steps:
+            return None   # speed tests never write checkpoints
         if writer_busy() and not block:
             log({"event": "save_skipped", "step": step, "msg": "previous save still writing"})
             return None
@@ -564,14 +743,30 @@ def main() -> int:
         state = ckpt_state()
         gather_s = time.time() - ts
         size = sum(t.numel() * t.element_size() for t in state["model"].values()) +             sum(t.numel() * t.element_size() for d in state["moments"].values() for t in d.values())
-        th = threading.Thread(target=_write, args=(state, size, tag, step, ts, gather_s), daemon=False)
+        to_out = final or not a.save_local or time.time() - writer["out_t"] > a.out_every_min * 60
+        if to_out:
+            writer["out_t"] = time.time()
+        th = threading.Thread(target=_write, args=(state, size, tag, step, ts, gather_s, to_out), daemon=False)
         del state
         th.start()
         writer["thread"] = th
         mark("saved (writing in background)")
         if block:
             wait_writer("blocking save")
-        return out / f"{tag}.pt"
+        return out / f"{tag}.pt" if to_out else Path(a.tmp_dir) / f"{tag}.pt"
+
+    def promote_local(why: str):
+        """--save-local exits that do not save (NaN): move the newest local checkpoint to --out if it is newer."""
+        src, dst = Path(a.tmp_dir) / "latest.pt", out / "latest.pt"
+        if not a.save_local or not src.exists():
+            return
+        if dst.exists() and peek_step(str(dst)) >= peek_step(str(src)):
+            return
+        tm = time.time()
+        if dst.exists():
+            dst.unlink()
+        shutil.move(str(src), str(dst))
+        log({"event": "promoted", "why": why, "step": peek_step(str(dst)), "sec": round(time.time() - tm, 1)})
 
     def selfcheck(path: Path):
         ck = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
@@ -592,22 +787,36 @@ def main() -> int:
     session_steps = 0
     acc, acc_n, steps_since = None, 0, 0
     gnorm = None
+    BENCH_WARM = 3
+    bench = {"host_s": 0.0}
+    gate = {"config": {**speed, "batch": a.batch, "grad_accum": a.grad_accum, "resume": resume_path}, "steps": []}
+
+    def exec_s():
+        """Device execution time so far (s), from the XLA runtime metrics (name differs by runtime)."""
+        for name in ("ExecuteReplicatedTime", "ExecuteTime"):
+            d = met.metric_data(name)
+            if d:
+                return d[1] / 1e9
+        return float("nan")
+
     try:
         while step < a.max_steps:
+            t_body = time.time()
             lr = lr_at(step)
             opt.zero_grad()
             for i in range(a.grad_accum):
                 if os.environ.get("ZX_TEST_OOM_BATCH") == str(a.batch) and session_steps == 0:
                     raise RuntimeError("RESOURCE_EXHAUSTED: test hook (ZX_TEST_OOM_BATCH)")
-                x, y, d = to_dev(*sampler.next())
+                x, y, d = to_dev(*fast_v8.take(source, groups))
                 with torch.autocast("xla", dtype=torch.bfloat16):
-                    _, loss, parts = sh.forward(x, y, d)
+                    _, loss, parts = sh.forward(x, y, d, groups=groups)
                 (loss / a.grad_accum).backward()
                 for _, p, _ in opt.params:
                     sh.shard(p.grad, sh.spec(p))
                 parts = {k: v / a.grad_accum for k, v in parts.items()}
                 acc = parts if acc is None else {k: acc[k] + parts[k] for k in acc}
-                xm.mark_step()
+                if not (a.fuse_opt and i == a.grad_accum - 1):   # --fuse-opt: last micro-batch + optimizer = 1 graph
+                    xm.mark_step()
                 if session_steps == 0:
                     mark(f"first step micro {i} queued")
             gnorm = opt.step(lr)
@@ -619,29 +828,60 @@ def main() -> int:
             steps_since += 1
             mark(f"step {step}")
 
-            if session_steps <= 3 or session_steps in (5, 10, 20, 50, 100, 200):
+            if a.bench_steps:
+                if session_steps > BENCH_WARM:
+                    bench["host_s"] += time.time() - t_body
+                if session_steps == BENCH_WARM:
+                    xm.wait_device_ops()
+                    bench.update(t0=time.time(), c0=compiles(), ex0=exec_s(), host_s=0.0)
+                elif session_steps == BENCH_WARM + a.bench_steps:
+                    xm.wait_device_ops()
+                    dt = time.time() - bench["t0"]
+                    n_ = a.bench_steps
+                    res = {"event": "bench", "ok": True, "tok_s": round(tokens_per_step * n_ / dt), "step_s": round(dt / n_, 3),
+                           "host_s_per_step": round(bench["host_s"] / n_, 3),
+                           "device_s_per_step": round((exec_s() - bench["ex0"]) / n_, 3),
+                           "compiles_in_timed_steps": compiles() - bench["c0"], "compiles": compiles(),
+                           "batch": a.batch, "grad_accum": a.grad_accum, **speed, "elapsed_s": round(time.time() - t0)}
+                    log(res)
+                    if a.bench_json:
+                        Path(a.bench_json).write_text(json.dumps(res), encoding="utf-8")
+                    if a.gate_dump:
+                        Path(a.gate_dump).write_text(json.dumps(gate), encoding="utf-8")
+                    return 0
+            if a.gate_dump and session_steps == 1:   # raw per-tensor gradient sizes of the first step (small graph)
+                gsq = torch.stack([p.grad.float().pow(2).sum() for _, p, _ in opt.params])
+                xs.mark_sharding(gsq, mesh, (None,))
+                xm.mark_step()
+                gate["grad_sq"], gate["names"] = gsq.cpu().tolist(), [n for n, _, _ in opt.params]
+
+            in_timed = a.bench_steps and session_steps > BENCH_WARM
+            if (session_steps <= 3 or session_steps in (5, 10, 20, 50, 100, 200)) and not in_timed:
                 xm.wait_device_ops()
                 rec = {"event": "early", "step": step, "session_step": session_steps, "compiles": compiles(),
                        "elapsed_s": round(time.time() - t0)}
                 rec["mem"] = hbm_info()
                 log(rec)
-            if step % a.log_every == 0 or session_steps == 1:
+            if (step % a.log_every == 0 or session_steps == 1) and not (a.bench_steps and not a.gate_dump):
                 vals = {k: float(v) / acc_n for k, v in acc.items()}   # host sync
                 if os.environ.get("ZX_TEST_NAN_LR") == f"{a.lr:g}":
                     vals["ce"] = float("nan")
                 dt = time.time() - t_last
                 log({"step": step, "tokens_b": round(tokens_seen / 1e9, 4), "lr": lr, "gnorm": round(float(gnorm), 3), **{k: round(v, 4) for k, v in vals.items()},
                      "tok_s": round(tokens_per_step * steps_since / max(dt, 1e-6)), "compiles": compiles()})
+                if a.gate_dump:
+                    gate["steps"].append({"step": step, "lr": lr, "gnorm": float(gnorm), **vals})
                 t_last, acc, acc_n, steps_since = time.time(), None, 0, 0
                 if not all(math.isfinite(v) for v in vals.values()):
                     log({"event": "nan", "step": step, "msg": "non-finite loss: stopping WITHOUT saving (last good checkpoint kept)"})
                     wait_writer("nan exit")
+                    promote_local("nan exit")
                     return NAN_EXIT
-            if a.selfcheck_step and session_steps == a.selfcheck_step:
-                selfcheck(save(block=True))
+            if a.selfcheck_step and session_steps == a.selfcheck_step and not a.bench_steps:
+                selfcheck(save(block=True, final=False))
                 t_save = t_last = time.time()
                 steps_since = 0
-            if step % a.eval_every == 0:
+            if step % a.eval_every == 0 and not a.bench_steps:
                 ev = evaluate()
                 m16 = float(np.mean([v[0] for v in ev.values()]))
                 m2 = float(np.mean([v[2] for v in ev.values()]))
@@ -650,8 +890,8 @@ def main() -> int:
                      "mean_loss_gpu2": round(m2, 4), "best_gpu2": round(best2, 4),
                      "bpb": {k: round(v[1], 3) for k, v in ev.items()}})
                 t_last, steps_since = time.time(), 0
-            if time.time() - t_save > a.save_every_min * 60 and budget_s - (time.time() - t0) > a.save_reserve_min * 60:
-                if save() is not None:
+            if not a.bench_steps and time.time() - t_save > a.save_every_min * 60 and budget_s - (time.time() - t0) > a.save_reserve_min * 60:
+                if save(final=False) is not None:
                     t_save = t_last = time.time()
                     steps_since = 0
             if time.time() - t0 > budget_s:
@@ -659,6 +899,13 @@ def main() -> int:
                 break
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
+        if a.bench_steps:
+            res = {"event": "bench", "ok": False, "oom": is_oom(e), "msg": str(e)[:1500], "batch": a.batch,
+                   "grad_accum": a.grad_accum, **speed, "session_steps": session_steps}
+            log(res)
+            if a.bench_json:
+                Path(a.bench_json).write_text(json.dumps(res), encoding="utf-8")
+            return OOM_EXIT if is_oom(e) else 1
         if is_oom(e):
             log({"event": "oom", "step": step, "session_steps": session_steps, "batch": a.batch,
                  "msg": str(e)[:2000]})
@@ -675,6 +922,9 @@ def main() -> int:
             except Exception:  # noqa: BLE001
                 traceback.print_exc()
         wait_writer("exit")
+        return 1
+    if a.bench_steps:
+        log({"event": "bench", "ok": False, "msg": f"stopped at step {step} before the timed steps finished"})
         return 1
     save(block=True)
     log({"event": "done", "step": step, "tokens_seen": tokens_seen, "best": best2, "best16": best16, "hours": round((time.time() - t0) / 3600, 2)})
