@@ -38,6 +38,18 @@ BOUNDS = (0.5, 2.0)  # multiplier range vs the manifests' mix
 MAX_PASSES = 2.0     # reads of a topic's training text by the end of training
 ETA = 3.0            # factor exp(ETA x behind[bpb]): 0.074 bpb behind -> the full 25%
 TOTAL_TOKENS = 20e9  # V8 training target (PLAN_V8)
+# focus mode (user 2026-12-30/31: the goal is coding + cybersecurity): only these topics are raised, judged against
+# the average FOCUS topic, and a focus topic is never lowered; general text gives up the mass (still >= 0.5x)
+FOCUS_PREFIXES = ("code_", "commits_", "docs_")
+FOCUS_TOPICS = {"attack", "capec", "cisa_kev", "codeql", "cpython_lib", "ghsa", "jupyter", "mitre_cwe", "nodejs_docs",
+                "nuclei", "nvd_cve", "owasp", "owasp_asvs", "owasp_wstg", "postgres", "python_docs", "rfc_all", "sigma",
+                "se_askubuntu", "se_codereview", "se_crypto", "se_cs", "se_dba", "se_devops", "se_networkengineering",
+                "se_reverseengineering", "se_security", "se_serverfault", "se_softwareengineering", "se_superuser",
+                "se_unix"}
+
+
+def is_focus(t: str) -> bool:
+    return t in FOCUS_TOPICS or t.startswith(FOCUS_PREFIXES)
 
 
 # ------------------------------------------------------------------ ledger: which mix each session trained with
@@ -139,12 +151,13 @@ def _balance(n: dict, mp: dict, target: dict, held: set, step: float, lo: float,
 
 
 def choose(session: int, scores: dict, data: dict, led: dict, total_tokens: float = TOTAL_TOKENS,
-           step: float = STEP, bounds=BOUNDS, max_passes: float = MAX_PASSES, eta: float = ETA) -> dict:
+           step: float = STEP, bounds=BOUNDS, max_passes: float = MAX_PASSES, eta: float = ETA, focus: bool = False) -> dict:
     """scores: label -> score file (ZYRNEXA sessions labelled s<k>, outside references kind "reference").
     An outside reference trained on far more text is ahead on nearly every topic, so "weak" is relative: a topic
     is raised when it is further behind than the average topic AND still improving (DoReMi-style). Stalled topics
     keep their weight exactly; every other topic gives up a little, the same fraction for all."""
-    out = {"session": session, "created": time.strftime("%Y-%m-%d %H:%M"), "multipliers": {}, "reasons": []}
+    out = {"session": session, "created": time.strftime("%Y-%m-%d %H:%M"), "multipliers": {}, "reasons": [],
+           "mode": "focus" if focus else "relative"}
     prev_s, last_s = f"s{session - 2}", f"s{session - 1}"
     last_led = led["sessions"].get(str(session - 1), {})
     was_steered = bool(last_led.get("multipliers"))
@@ -185,7 +198,7 @@ def choose(session: int, scores: dict, data: dict, led: dict, total_tokens: floa
     tokens_now = float(ours[last_s].get("tokens_seen") or 0)
     read = tokens_read(rows, led, tokens_now)
     remaining = max(0.0, total_tokens - tokens_now)
-    gaps_seen = [r["behind"] for r in gt.values() if r.get("behind") is not None]
+    gaps_seen = [r["behind"] for t, r in gt.items() if r.get("behind") is not None and (not focus or is_focus(t))]
     avg = sum(gaps_seen) / len(gaps_seen) if gaps_seen else 0.0
     target, held, why = {}, set(), {}
     for t in rows:
@@ -194,6 +207,9 @@ def choose(session: int, scores: dict, data: dict, led: dict, total_tokens: floa
             why[t] = "not in the exam"
             continue
         verdict = r.get("verdict", "")
+        if focus and not is_focus(t):
+            why[t] = "general topic (focus mode: never raised, gives up mass, bounds still apply)"
+            continue
         if verdict.startswith("behind, still improving"):
             extra = r["behind"] - avg
             if extra <= 0:
@@ -218,6 +234,11 @@ def choose(session: int, scores: dict, data: dict, led: dict, total_tokens: floa
                       "help; kept as it was")
         else:
             why[t] = verdict
+    if focus:                                       # a focus topic that is not raised is held: never lowered
+        for t in rows:
+            if is_focus(t) and t not in target and t not in held:
+                held.add(t)
+                why[t] += " (focus topic: kept, never lowered)"
     m, lam, c = _balance(n, mp, target, held, step, lo, hi)
     if target and lam < 1 - 1e-6:
         for t in target:
@@ -279,9 +300,10 @@ def main():
     ap.add_argument("--ledger", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--total-tokens", type=float, default=TOTAL_TOKENS)
+    ap.add_argument("--focus", action="store_true", help="focus mode: raise only lagging code/security topics, never lower them")
     a = ap.parse_args()
     mx = choose(a.session, load_library(a.scores), json.load(open(a.data, encoding="utf-8")), load_ledger(a.ledger),
-                a.total_tokens)
+                a.total_tokens, focus=a.focus)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(mx, f, indent=1)
     print(show(mx))

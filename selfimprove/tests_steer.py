@@ -125,6 +125,24 @@ def test_ledger_and_reading_counts():
     assert abs(sum(read.values()) - 6e9) < 10.0
 
 
+def test_focus_mode_raises_only_focus_topics_and_never_lowers_them():
+    keep = steer.FOCUS_TOPICS, steer.FOCUS_PREFIXES
+    steer.FOCUS_TOPICS, steer.FOCUS_PREFIXES = {"C", "E"}, ()
+    try:
+        mx = steer.choose(13, {"s11": S11, "s12": S12, "ref": REF}, DATA, led(), focus=True)
+    finally:
+        steer.FOCUS_TOPICS, steer.FOCUS_PREFIXES = keep
+    p = mx["per_topic"]
+    assert mx["mode"] == "focus" and mx["decision"] == "steer", steer.show(mx)
+    # average over the focus topics only: (-0.005 + 0.03) / 2 = 0.0125 -> E (0.03 behind, improving) is raised
+    assert abs(mx["average_behind"] - 0.0125) < 0.003, mx["average_behind"]
+    assert p["E"]["multiplier"] > 1.0 and p["C"]["multiplier"] == 1.0, (p["E"], p["C"])        # C level: kept, not cut
+    assert all(p[t]["multiplier"] <= 1.0 for t in ("A", "B", "D")), p                          # general: never raised
+    assert all(p[t]["multiplier"] >= 1 / 1.25 - 1e-9 for t in TOPICS), p                       # step limit still holds
+    allm = {t: p[t]["multiplier"] for t in TOPICS}
+    assert abs(mass(allm) / mass({}) - 1.0) < 2e-3, mass(allm) / mass({})
+
+
 def test_library_refuses_mixed_exams():
     d = tempfile.mkdtemp()
     json.dump(S11, open(os.path.join(d, "scores_s11.json"), "w"))

@@ -239,6 +239,7 @@ EXAM_LOCK = ROOT / "selfimprove" / "exam_v1.lock.json"
 EXAM_DATA = EXAM / "data_summary.json"
 LEDGER = EXAM / "mix_ledger.json"
 STEER_ON = EXAM / "STEER_ON"
+STEER_FOCUS = EXAM / "STEER_FOCUS"   # with STEER_ON: focus mode (raise lagging code/security only, never lower them)
 EXAM_KERNEL = "zyrnexa-v8-exam-score"
 EXAM_MIN_GPU_H = 0.62
 EXAM_HOLD_MIN = 90                               # with steering on, a V8 push waits at most this long for its exam
@@ -358,7 +359,7 @@ def next_mix(n: int, nxt: int):
         try:
             steer = _steer()
             mx = steer.choose(nxt, steer.load_library(str(EXAM_LIB)), json.loads(EXAM_DATA.read_text()),
-                              steer.load_ledger(str(LEDGER)))
+                              steer.load_ledger(str(LEDGER)), focus=STEER_FOCUS.exists())
         except Exception as e:  # noqa: BLE001
             mx = {"session": nxt, "decision": "normal", "multipliers": {}, "reasons": [f"steer failed: {e!r}"[:300]]}
         mp = ROOT / "kaggle" / f"v8_s{nxt}_mix.json"
