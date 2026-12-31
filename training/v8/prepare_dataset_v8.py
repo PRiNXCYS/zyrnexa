@@ -43,7 +43,7 @@ from filters_v6 import MinHashLSH  # noqa: E402
 from tokenizer_v8 import EOS_ID, ZyrnexaTokenizerV8, file_sha256  # noqa: E402
 
 # Huge, already deduplicated upstream: exact + normalised dedup only (MinHash would not fit in RAM).
-NO_MINHASH_PREFIX = ("enwiki", "simplewiki", "fineweb_edu", "pes2o", "openwebmath")
+NO_MINHASH_PREFIX = ("enwiki", "simplewiki", "fineweb_edu", "pes2o", "openwebmath", "finemath", "fwedu4", "cosmo2")
 # Curated security/docs sources get a bigger validation share and 2 passes (same as V6).
 CURATED = {"mitre_cwe", "capec", "attack", "owasp", "owasp_wstg", "owasp_asvs", "sigma", "rfc_all",
            "python_docs", "nodejs_docs", "postgres", "cisa_kev", "ghsa", "nuclei", "codeql",
@@ -57,7 +57,7 @@ _lsh: MinHashLSH | None = None
 def val_per_mille(src: str) -> int:
     if src == "enwiki":
         return 5
-    if src.startswith("fineweb_edu"):
+    if src.startswith(("fineweb_edu", "finemath", "fwedu4", "cosmo2")):
         return 3
     if src in CURATED:
         return 50

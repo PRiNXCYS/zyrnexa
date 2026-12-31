@@ -154,8 +154,10 @@ def hf_download(dataset: str, path: str, token: str | None, dl: list) -> Path:
 
 
 def parquet_source(dataset: str, folder: str, text_col: str, category: str, meta_cols: tuple = (),
-                   title_col: str | None = None, license_col: str | None = None, files: slice = slice(None)) -> Callable:
-    """Read parquet files one at a time (deleted after use) until the writer's budget is full."""
+                   title_col: str | None = None, license_col: str | None = None, files: slice = slice(None),
+                   min_col: tuple | None = None) -> Callable:
+    """Read parquet files one at a time (deleted after use) until the writer's budget is full.
+    min_col=(column, value): keep only rows with column >= value (e.g. FineWeb-Edu int_score >= 4)."""
     def run(w, dl):
         import pyarrow.parquet as pq
         token = base.hf_token()
@@ -165,9 +167,12 @@ def parquet_source(dataset: str, folder: str, text_col: str, category: str, meta
             local = hf_download(dataset, path, token, dl)
             pf = pq.ParquetFile(local)
             cols = [text_col, *meta_cols] + ([title_col] if title_col else []) + ([license_col] if license_col else [])
+            cols += [min_col[0]] if min_col and min_col[0] not in cols else []
             for batch in pf.iter_batches(batch_size=1000, columns=cols):
                 d = batch.to_pydict()
                 for i, text in enumerate(d[text_col]):
+                    if min_col and (d[min_col[0]][i] is None or d[min_col[0]][i] < min_col[1]):
+                        continue
                     if license_col and not base.license_ok([d[license_col][i]]):
                         w._drop("license")
                         continue
@@ -318,6 +323,20 @@ for _i in range(4):  # 4 independent sources (2 parquet files each, ~3 G chars p
     V8_SOURCES[f"fineweb_edu_{_i}"] = (
         parquet_source("HuggingFaceFW/fineweb-edu", "sample/10BT", "text", "web_edu", ("url",), files=slice(2 * _i, 2 * _i + 2)),
         "ODC-By 1.0", ODC_BY, f"HuggingFaceFW/fineweb-edu sample-10BT files {2*_i}-{2*_i+1}", 4e9, True, 300)
+for _i in range(8):  # FineMath-4+ (2026-12-31 high-quality plan): 64 parquet files, 8 per source, ~1.2B tokens each
+    V8_SOURCES[f"finemath4_{_i}"] = (
+        parquet_source("HuggingFaceTB/finemath", "finemath-4plus", "text", "math", ("url",), files=slice(8 * _i, 8 * _i + 8)),
+        "ODC-By 1.0", ODC_BY, f"HuggingFaceTB/finemath finemath-4plus files {8*_i}-{8*_i+7}", 7e9, True, 300)
+for _i in range(8):  # FineWeb-Edu top slice: int_score >= 4 from sample-100BT (140 files ~2 GB), 8 files per source
+    V8_SOURCES[f"fwedu4_{_i}"] = (
+        parquet_source("HuggingFaceFW/fineweb-edu", "sample/100BT", "text", "web_edu", ("url", "int_score"),
+                       files=slice(8 * _i, 8 * _i + 8), min_col=("int_score", 4)),
+        "ODC-By 1.0", ODC_BY, f"HuggingFaceFW/fineweb-edu sample-100BT files {8*_i}-{8*_i+7}, int_score >= 4", 4e9, True, 300)
+for _i in range(8):  # Cosmopedia v2 (synthetic textbooks by Mixtral-8x7B-Instruct, Apache-2.0 teacher), 4 files per source
+    V8_SOURCES[f"cosmo2_{_i}"] = (
+        parquet_source("HuggingFaceTB/smollm-corpus", "cosmopedia-v2", "text", "synthetic_textbook", ("format", "audience"),
+                       files=slice(4 * _i, 4 * _i + 4)),
+        "ODC-By 1.0", ODC_BY, f"HuggingFaceTB/smollm-corpus cosmopedia-v2 files {4*_i}-{4*_i+3}", 5e9, True, 300)
 for _lang, _budget in COMMIT_LANGS.items():
     _name = "commits_" + _lang.replace("+", "p").replace("#", "sharp")
     V8_SOURCES[_name] = (commits_source(_lang), "permissive (per commit)", "https://huggingface.co/datasets/bigcode/commitpack",

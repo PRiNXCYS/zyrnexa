@@ -263,6 +263,17 @@ V8_PREP_PARTS = {
     "v8scimath": {"inputs": ["zyrnexa-v8-fetch-scimath"], "sources": None},
     "v8code": {"inputs": ["zyrnexa-v8-fetch-code"], "sources": None},
     "v8misc": {"inputs": ["zyrnexa-v8-fetch-misc"], "sources": None},
+    # high-quality data (docs/superpowers/specs/2026-12-31-v8-high-quality-data.md): FineMath-4+ in 4 parts
+    "v8hqm-a": {"inputs": ["zyrnexa-v8-fetch-hq-math-a"], "sources": ["finemath4_0", "finemath4_1"]},
+    "v8hqm-b": {"inputs": ["zyrnexa-v8-fetch-hq-math-a"], "sources": ["finemath4_2", "finemath4_3"]},
+    "v8hqm-c": {"inputs": ["zyrnexa-v8-fetch-hq-math-b"], "sources": ["finemath4_4", "finemath4_5"]},
+    "v8hqm-d": {"inputs": ["zyrnexa-v8-fetch-hq-math-b"], "sources": ["finemath4_6", "finemath4_7"]},
+    "v8hqw-a": {"inputs": ["zyrnexa-v8-fetch-hq-web-a"], "sources": None},
+    "v8hqw-b": {"inputs": ["zyrnexa-v8-fetch-hq-web-b"], "sources": None},
+    "v8hqc-a": {"inputs": ["zyrnexa-v8-fetch-hq-cosmo-a"], "sources": ["cosmo2_0", "cosmo2_1"]},
+    "v8hqc-b": {"inputs": ["zyrnexa-v8-fetch-hq-cosmo-a"], "sources": ["cosmo2_2", "cosmo2_3"]},
+    "v8hqc-c": {"inputs": ["zyrnexa-v8-fetch-hq-cosmo-b"], "sources": ["cosmo2_4", "cosmo2_5"]},
+    "v8hqc-d": {"inputs": ["zyrnexa-v8-fetch-hq-cosmo-b"], "sources": ["cosmo2_6", "cosmo2_7"]},
 }
 
 V8_PARTS = {
@@ -277,7 +288,15 @@ V8_PARTS = {
              "commits_cpp", "commits_c", "commits_rust", "commits_go", "commits_java", "commits_typescript",
              "commits_javascript", "commits_python",
              "se_chemistry", "se_physics", "se_electronics", "se_math"],
+    "hq-math-a": ["finemath4_0", "finemath4_1", "finemath4_2", "finemath4_3"],
+    "hq-math-b": ["finemath4_4", "finemath4_5", "finemath4_6", "finemath4_7"],
+    "hq-web-a": ["fwedu4_0", "fwedu4_1", "fwedu4_2", "fwedu4_3"],
+    "hq-web-b": ["fwedu4_4", "fwedu4_5", "fwedu4_6", "fwedu4_7"],
+    "hq-cosmo-a": ["cosmo2_0", "cosmo2_1", "cosmo2_2", "cosmo2_3"],
+    "hq-cosmo-b": ["cosmo2_4", "cosmo2_5", "cosmo2_6", "cosmo2_7"],
 }
+# parts the existing tokenizer notebooks were built from (new high-quality parts must not change those builds)
+V8_TOK_PARTS = ["web-a", "web-b", "scimath", "code", "misc"]
 
 
 def build(stage: str, files: list[str], kernel_dir: Path, kernel_id: str, internet: bool, sources: list[str],
@@ -331,7 +350,7 @@ def main() -> int:
               f"{a.user}/zyrnexa-v8-tok-128g", False,
               [f"{a.user}/zyrnexa-v6-fetch", f"{a.user}/zyrnexa-v6-prep", f"{a.user}/zyrnexa-v7-fetch-p1",
                f"{a.user}/zyrnexa-v7-fetch-p2", f"{a.user}/zyrnexa-v7-fetch-p3"]
-              + [f"{a.user}/zyrnexa-v8-fetch-{p}" for p in V8_PARTS], dv="v8")
+              + [f"{a.user}/zyrnexa-v8-fetch-{p}" for p in V8_TOK_PARTS], dv="v8")
         return 0
     if a.v7_prep:
         build("prep7", PREP_FILES, ROOT / "kaggle" / "v7_prep", f"{a.user}/zyrnexa-v7-prep", False,
@@ -342,14 +361,14 @@ def main() -> int:
               f"{a.user}/zyrnexa-v8-tok-wide", False,
               [f"{a.user}/zyrnexa-v6-fetch", f"{a.user}/zyrnexa-v6-prep", f"{a.user}/zyrnexa-v7-fetch-p1",
                f"{a.user}/zyrnexa-v7-fetch-p2", f"{a.user}/zyrnexa-v7-fetch-p3"]
-              + [f"{a.user}/zyrnexa-v8-fetch-{p}" for p in V8_PARTS], dv="v8")
+              + [f"{a.user}/zyrnexa-v8-fetch-{p}" for p in V8_TOK_PARTS], dv="v8")
         return 0
     if a.v8_tok:
         build("tok8", ["tokenizer/v8/tokenizer_v8.py", "tokenizer/v6/tokenizer_v6.py"], ROOT / "kaggle" / "v8_tok",
               f"{a.user}/zyrnexa-v8-tok", False,
               [f"{a.user}/zyrnexa-v6-fetch", f"{a.user}/zyrnexa-v6-prep", f"{a.user}/zyrnexa-v7-fetch-p1",
                f"{a.user}/zyrnexa-v7-fetch-p2", f"{a.user}/zyrnexa-v7-fetch-p3"]
-              + [f"{a.user}/zyrnexa-v8-fetch-{p}" for p in V8_PARTS], dv="v8")
+              + [f"{a.user}/zyrnexa-v8-fetch-{p}" for p in V8_TOK_PARTS], dv="v8")
         return 0
     if a.v8_part:
         for part in (V8_PARTS if a.v8_part == "all" else [a.v8_part]):
