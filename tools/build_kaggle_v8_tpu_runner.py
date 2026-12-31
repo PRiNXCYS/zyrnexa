@@ -25,7 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ["training/v8/train_v8_tpu.py", "training/v8/train_v8.py", "model/v8/model_v8.py", "tokenizer/v8/tokenizer_v8.py",
-         "training/v8/fast_v8.py", "tools/v8_gate.py"]
+         "training/v8/fast_v8.py", "tools/v8_gate.py", "training/v8/jax_v8.py", "training/v8/bench_v8_jax.py",
+         "training/v8/train_v8_jax.py"]
 PARTS = ["v6", "v7p1a", "v7p1b", "v7p23", "v8web-a", "v8web-b", "v8scimath", "v8code", "v8misc"]
 HOST = ["--prefetch", "8", "--fuse-opt"]            # host-side only: same graphs, same maths
 
@@ -56,6 +57,18 @@ TMP = os.environ.get("ZX_TMP", "/tmp")
 NPARTS = int(os.environ.get("ZX_EXPECT_PARTS", "__NPARTS__"))
 FILES = __FILES__
 BASE_ARGS = __ARGS__
+MIX = __MIX__  # per-topic data mix from selfimprove/steer.py (None = the manifests' mix, unchanged)
+if MIX is not None:
+    os.makedirs(WORK, exist_ok=True)
+    json.dump(MIX, open(os.path.join(WORK, "mix.json"), "w"), indent=1)      # in the output, for the record
+    BASE_ARGS = BASE_ARGS + ["--mix-json", os.path.join(WORK, "mix.json")]
+    print("data mix:", MIX.get("decision"), MIX.get("multipliers"), flush=True)
+import importlib.metadata as _md  # scan-layers needs jax under SPMD: log what this image has
+for _p in ("jax", "jaxlib", "libtpu", "torch_xla"):
+    try:
+        print(f"package {_p} {_md.version(_p)}", flush=True)
+    except Exception:  # noqa: BLE001
+        print(f"package {_p} not installed", flush=True)
 LADDER = __LADDER__
 TOTAL_H = __TOTAL_H__
 SPEED = __SPEED__
@@ -206,8 +219,31 @@ def peek(path):
         return -1
 
 
+JAX_STATE = {"env": None, "tried": False, "note": ""}
+
+
+def get_jax_env():
+    """the JAX env, set up once per session (bench and JAX trainer share it)"""
+    if not JAX_STATE["tried"]:
+        JAX_STATE["tried"] = True
+        try:
+            JAX_STATE["env"], JAX_STATE["note"] = jax_env()
+        except Exception as e:  # noqa: BLE001
+            JAX_STATE["env"], JAX_STATE["note"] = None, f"setup failed: {e!r}"
+        print("JAX env:", JAX_STATE["note"], flush=True)
+    return JAX_STATE["env"]
+
+
 def trainer(extra, resume, budget_h, env_=None, timeout=None):
-    cmd = [sys.executable, "-u", os.path.join(CODE, "training/v8/train_v8_tpu.py"), "--data-roots", INPUT,
+    script = "training/v8/train_v8_tpu.py"
+    if "--jax" in extra:   # a JAX setting: train_v8_jax.py (same data, checkpoints, logs, exit codes, gate dumps)
+        extra = [x for x in extra if x != "--jax"]
+        script = "training/v8/train_v8_jax.py"
+        env_ = get_jax_env()
+        if env_ is None:
+            print("JAX setting skipped: no working JAX in this session", flush=True)
+            return 1
+    cmd = [sys.executable, "-u", os.path.join(CODE, script), "--data-roots", INPUT,
            "--tokenizer", tok[0], "--out", OUT, "--tmp-dir", TMP, "--resume", ",".join(resume)] + BASE_ARGS + \
           extra + ["--time-budget-h", f"{budget_h:.3f}"]
     print("RUN:", " ".join(cmd), flush=True)
@@ -231,8 +267,62 @@ def flash_env():
     return None
 
 
+def jax_env():
+    """JAX for the JAX speed bench (2026-12-30): jax[tpu] JAX_VERSION (the release torch_xla 2.8 pairs with: libtpu
+    0.0.17) in a private dir PREPENDED to PYTHONPATH (the image's newer jax cannot run Pallas kernels on this libtpu:
+    s10's flash bench failed so); if that cannot see the TPU, the image's own jax. Returns (env or None, note)."""
+    jdir = os.path.join(TMP, "jax_" + JAX_VERSION.replace(".", ""))
+    probe = ("import jax; d = jax.devices(); "
+             "print('JAXPROBE', jax.__version__, len(d), d[0].platform, d[0].device_kind, flush=True)")
+    t = time.time()
+    r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", jdir, f"jax[tpu]=={JAX_VERSION}"],
+                       capture_output=True, text=True)
+    print(f"JAXBENCH: pip jax[tpu]=={JAX_VERSION}: exit {r.returncode} in {time.time() - t:.0f}s {r.stderr[-300:]}", flush=True)
+    cands = []
+    if r.returncode == 0:
+        cands.append((f"private jax {JAX_VERSION}",
+                      dict(env, PYTHONPATH=jdir + os.pathsep + env.get("PYTHONPATH", ""), JAX_PLATFORMS="tpu")))
+    cands.append(("image jax", dict(env, JAX_PLATFORMS="tpu")))
+    if preset:   # the image's TPU_* presets can hide cores from a second framework: also try without them
+        cands += [(note + ", TPU presets cleared", {k: v for k, v in e.items() if k not in preset}) for note, e in list(cands)]
+    for note, e in cands:
+        try:
+            pr = subprocess.run([sys.executable, "-c", probe], env=e, capture_output=True, text=True, timeout=300)
+        except subprocess.TimeoutExpired:
+            print(f"JAXBENCH probe ({note}): timed out", flush=True)
+            continue
+        line = [x for x in pr.stdout.splitlines() if x.startswith("JAXPROBE")]
+        print(f"JAXBENCH probe ({note}): {line[0] if line else (pr.stderr or '')[-500:]}", flush=True)
+        if line and " tpu " in line[0] + " " and line[0].split()[2] == "8":
+            return e, f"{note}: {line[0]}"
+    return None, "no JAX that sees the TPU"
+
+
+def jax_bench():
+    """The V8 step in JAX, timed per setting on random weights (bench_v8_jax.py). Measurement only: its result
+    decides whether a JAX trainer is worth it; nothing here touches training. Any failure is logged and skipped."""
+    jb = SPEED.get("jax_bench") if SPEED else None
+    if not jb:
+        return
+    t = time.time()
+    try:
+        e = get_jax_env()
+        if e is not None:
+            out = os.path.join(SPD, "bench_jax.json")
+            cmd = [sys.executable, "-u", os.path.join(CODE, "training/v8/bench_v8_jax.py"), "--out", out,
+                   "--time-min", str(jb["min"]), "--per-min", str(jb.get("per_min", 5))] + \
+                  (["--settings", jb["settings"]] if jb.get("settings") else [])
+            print("RUN:", " ".join(cmd), flush=True)
+            subprocess.run(cmd, env=e, timeout=(jb["min"] + jb.get("per_min", 5) + 3) * 60)
+    except Exception as ex:  # noqa: BLE001
+        print(f"JAXBENCH: failed ({ex!r}); the torch rungs go on", flush=True)
+    print(f"JAXBENCH: done in {(time.time() - t) / 60:.1f} min", flush=True)
+
+
 def speed_phase():
     """Time every rung, then gate the fastest against the s1-s9 path. Returns (flags, name) or ([], None)."""
+    os.makedirs(SPD, exist_ok=True)
+    jax_bench()     # first: it reads no data, so it runs while the page-cache warm-up still fills
     tw = time.time()
     if not WARM["done"].wait(15 * 60):     # benches on a cold page cache measure the disk, not the setting
         print(f"SPEED: data warm-up still running after 15 min ({WARM['bytes'] / 1e9:.1f} GB read), benching anyway",
@@ -331,6 +421,12 @@ def speed_phase():
             return res[n]["flags"], n
         print(f"GATE FAIL for '{n}' -> not used", flush=True)
         failed_fam.add(fam.get(n, n))
+    gated = [m for m in cands if spec_of.get(m, {}).get("gated")]
+    if gated:   # (2026-12-30) no NEW setting passed: keep the fastest one that passed earlier, not the s1-s9 path
+        m = gated[0]; FAST_TOKS = res[m]["tok_s"]
+        print(f"GATE: no new setting passed -> training with '{m}' (passed in an earlier session, {res[m]['tok_s']} tok/s): "
+              f"{res[m]['flags']}", flush=True)
+        return res[m]["flags"], m
     return [], None
 
 
@@ -346,7 +442,12 @@ if FAST:
     json.dump({"name": FAST_NAME, "flags": FAST, "tok_s": FAST_TOKS}, open(os.path.join(SPD, "chosen.json"), "w"))
 if "--attn" in FAST and "flash" in FAST:
     FAST_ENV = flash_env() or env
+# (2026-12-30) if the fast setting stops (not OOM), the next try is a setting that passed the gate earlier (torch),
+# when the speed phase knows one, and only then the s1-s9 ladder
+BACKUP = next(((n_, list(sp_["flags"])) for n_, sp_ in (SPEED["rungs"] if SPEED else [])
+               if sp_.get("gated") and n_ != FAST_NAME and "--jax" not in sp_["flags"]), None) if FAST else None
 PLAN = ([(FAST_NAME, FAST + ["--xla-cache", CACHE])] if FAST else []) + \
+       ([(BACKUP[0], BACKUP[1] + ["--xla-cache", CACHE])] if BACKUP else []) + \
        [(f"{b}x{a}", ["--batch", str(b), "--grad-accum", str(a), "--xla-cache", CACHE]) for b, a in LADDER]
 LOCAL_ARGS = ["--save-local", "--out-every-min", "150"] if SAVE_LOCAL else []
 
@@ -364,7 +465,7 @@ while True:
     if fast and rc not in (0, 3, 5) and tries.get("fast", 0) == 0:
         tries["fast"] = 1
         rung += 1
-        print(f"the fast setting stopped with exit {rc} -> continuing on the s1-s9 path (same lr)", flush=True)
+        print(f"the fast setting stopped with exit {rc} -> continuing with {PLAN[rung][0]} (same lr)", flush=True)
         continue
     if rc == 3 and rung + 1 < len(PLAN):
         rung += 1
@@ -453,30 +554,49 @@ def main() -> int:
     ap.add_argument("--gate-tries", type=int, default=2, help="most candidates gated (one per family)")
     ap.add_argument("--kernel-dir", default="")
     ap.add_argument("--kernel-id", default="")
+    ap.add_argument("--mix-json", default="", help="data mix from selfimprove/steer.py (used only if its decision is steer)")
+    ap.add_argument("--hq-parts", default="", help="extra high-quality prep parts, e.g. v8hqm-a,v8hqw-a (2026-12-31 plan)")
+    ap.add_argument("--hq-share", type=float, default=0.0, help="sampling share of the high-quality sources (needs --hq-parts)")
+    ap.add_argument("--jax-bench", type=float, default=0, help="minutes for the JAX speed bench at the start of the "
+                    "speed phase (0 = off; needs --speed)")
+    ap.add_argument("--jax-bench-settings", default="", help="comma list of bench_v8_jax.py settings (default: all)")
     a = ap.parse_args()
     emb = {}
     for rel in FILES:
         data = (ROOT / rel).read_bytes()
         emb[rel] = (hashlib.sha256(data).hexdigest(), base64.b64encode(data).decode())
         print(f"  embedding {rel} sha256={emb[rel][0][:16]}")
+    hq_parts = [p for p in a.hq_parts.split(",") if p]
+    if bool(hq_parts) != (a.hq_share > 0):
+        raise SystemExit("--hq-parts and --hq-share go together")
+    parts = PARTS + hq_parts
     args = ["--preset", "1B", "--ctx", "1024", "--lr", "2e-4", "--warmup", "150", "--eval-every", "250",
-            "--val-windows", "16", "--save-every-min", "45", "--expect-devices", "8"] + a.extra.split()
+            "--val-windows", "16", "--save-every-min", "45", "--expect-devices", "8"] + a.extra.split() + \
+           (["--hq-share", str(a.hq_share)] if hq_parts else [])
     ladder = [tuple(int(v) for v in r.split("x")) for r in a.ladder.split(",")]
     speed = None
     if a.speed:
         rungs = json.loads(Path(a.rungs_json).read_text()) if a.rungs_json else make_rungs(*ladder[0], flash=not a.no_flash)
         speed = {"rungs": rungs, "bench_steps": a.bench_steps, "gate_steps": a.gate_steps, "bench_min": a.bench_min,
                  "run_min": a.run_min, "gate_tries": a.gate_tries, "jax": "0.6.2"}
+        if a.jax_bench > 0:
+            speed["jax_bench"] = {"min": a.jax_bench, "per_min": 6, "settings": a.jax_bench_settings}
     src = (TEMPLATE.replace("__SESSION__", str(a.session)).replace("__FILES__", repr(emb)).replace("__ARGS__", repr(args))
-           .replace("__NPARTS__", str(len(PARTS))).replace("__LADDER__", repr(ladder)).replace("__TOTAL_H__", repr(a.total_h))
+           .replace("__NPARTS__", str(len(parts))).replace("__LADDER__", repr(ladder)).replace("__TOTAL_H__", repr(a.total_h))
            .replace("__SPEED__", repr(speed)).replace("__SAVE_LOCAL__", repr(a.save_local))
            .replace("__FAST__", repr(tuple(json.loads(a.fast)) if a.fast else None)))
+    mix = json.loads(Path(a.mix_json).read_text()) if a.mix_json else None
+    if mix is not None and mix.get("decision") == "steer" and mix.get("multipliers"):
+        mix = {"session": mix.get("session"), "decision": "steer", "multipliers": mix["multipliers"]}
+    else:
+        mix = None
+    src = src.replace("__MIX__", repr(mix))
     compile(src, "runner", "exec")
     kid = a.kernel_id or f"{a.user}/zyrnexa-v8-train-tpu-s{a.session}"
     d = Path(a.kernel_dir) if a.kernel_dir else ROOT / "kaggle" / f"v8_train_tpu_s{a.session}"
     d.mkdir(parents=True, exist_ok=True)
     (d / "run_v8_tpu.py").write_text(src, encoding="utf-8")
-    sources = [f"{a.user}/zyrnexa-v8-prep-{p}" for p in PARTS] + [f"{a.user}/zyrnexa-v8-tok-128g"] + \
+    sources = [f"{a.user}/zyrnexa-v8-prep-{p}" for p in parts] + [f"{a.user}/zyrnexa-v8-tok-128g"] + \
               [k for k in a.prev.split(",") if k]
     meta = {"id": kid, "title": kid.split("/")[1], "code_file": "run_v8_tpu.py", "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": True,

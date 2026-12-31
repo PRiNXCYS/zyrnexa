@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CODE = ["training/v8/train_v8_tpu.py", "training/v8/train_v8.py", "model/v8/model_v8.py", "tokenizer/v8/tokenizer_v8.py",
         "training/v8/fast_v8.py", "tools/v8_gate.py", "tools/build_kaggle_v8_tpu_runner.py",
-        "training/v8/cputest_v8_fast.py"]
+        "training/v8/cputest_v8_fast.py", "training/v8/cputest_v8_mix.py"]
 FAKE = ROOT / "work" / "v8_tpu_test" / "input"
 FAKE_DIRS = ["notebooks/princeajcuyos/zyrnexa-v8-prep-fakeA", "notebooks/princeajcuyos/zyrnexa-v8-prep-fakeB"]
 TOK_KERNEL = "zyrnexa-v8-tok-128g"      # attached: Kaggle caps a notebook's source at 1 MB
@@ -45,8 +45,11 @@ pip = [sys.executable, "-m", "pip", "install", "-q"]
 r1 = subprocess.run(pip + ["torch==2.8.0", "--index-url", "https://download.pytorch.org/whl/cpu"]).returncode
 r2 = subprocess.run(pip + ["torch_xla==2.8.0"]).returncode
 print("pip exit codes", r1, r2, flush=True)
+PIP_EXTRA = __PIP_EXTRA__
+if PIP_EXTRA:  # e.g. jax for torch_xla's scan backward under SPMD (the TPU image has jax; this CPU image does not)
+    print("pip extra", PIP_EXTRA, "exit", subprocess.run(pip + PIP_EXTRA).returncode, flush=True)
 subprocess.run([sys.executable, "-c", "import torch, torch_xla; print('torch', torch.__version__, 'torch_xla', torch_xla.__version__)"])
-rc = subprocess.run([sys.executable, "-u", "/tmp/zx/training/v8/cputest_v8_fast.py", "--root", "/tmp/zx",
+rc = subprocess.run([sys.executable, "-u", "/tmp/zx/__TEST__", "--root", "/tmp/zx",
                      "--input", "/tmp/zxin", "--work", "/kaggle/working/t"]).returncode
 for big in ("out_prep", "out_local1", "out_local2", "out_nan", "rw/checkpoints"):   # keep the output small
     subprocess.run(f"find /kaggle/working/t/{big} -name '*.pt' -delete", shell=True)
@@ -64,6 +67,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--user", default="princeajcuyos")
     ap.add_argument("--kernel-dir", default=str(ROOT / "kaggle" / "v8_fastpath_cputest"))
+    ap.add_argument("--kernel-name", default="zyrnexa-v8-fastpath-cputest")
+    ap.add_argument("--test", default="training/v8/cputest_v8_fast.py", help="test script to run (one of CODE)")
+    ap.add_argument("--pip-extra", default="", help="more packages to pip install, space separated")
     a = ap.parse_args()
     code = {rel: embed(ROOT / rel) for rel in CODE}
     inputs = {}
@@ -71,14 +77,16 @@ def main() -> int:
         for p in sorted((FAKE / d).rglob("*")):
             if p.is_file():
                 inputs[p.relative_to(FAKE).as_posix()] = embed(p)
-    src = TEMPLATE.replace("__CODE__", repr(code)).replace("__INPUTS__", repr(inputs))
+    if a.test not in CODE:
+        raise SystemExit(f"--test must be one of {CODE}")
+    src = TEMPLATE.replace("__CODE__", repr(code)).replace("__INPUTS__", repr(inputs)).replace("__TEST__", a.test).replace("__PIP_EXTRA__", repr(a.pip_extra.split()))
     compile(src, "bench", "exec")
     if len(src) >= 1_000_000:
         raise SystemExit(f"notebook source is {len(src) / 1e6:.2f} MB: Kaggle's limit is 1 MB")
     out = Path(a.kernel_dir)
     out.mkdir(parents=True, exist_ok=True)
     (out / "run_cputest.py").write_text(src, encoding="utf-8")
-    kid = f"{a.user}/zyrnexa-v8-fastpath-cputest"
+    kid = f"{a.user}/{a.kernel_name}"
     meta = {"id": kid, "title": kid.split("/")[1], "code_file": "run_cputest.py", "language": "python",
             "kernel_type": "script", "is_private": True, "enable_gpu": False, "enable_tpu": False,
             "enable_internet": True, "dataset_sources": [], "kernel_sources": [f"{a.user}/{TOK_KERNEL}"], "competition_sources": [],

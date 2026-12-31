@@ -97,7 +97,7 @@ def val_sets(sources, ctx, windows):
 class Sharded:
     def __init__(self, model: ZyrnexaModelV8, mesh, xs, n_dev: int, remat: bool, attn: str = "sdpa",
                  loss: str = "plain", chunk: int = 256, remat_layers: int = -1, emb_rows: int = 0,
-                 mtp_stride: int = 1, emb_shard: str = "rows"):
+                 mtp_stride: int = 1, emb_shard: str = "rows", scan_layers: str = "off"):
         self.m, self.mesh, self.xs, self.n, self.remat = model, mesh, xs, n_dev, remat
         from torch_xla.utils.checkpoint import checkpoint as xla_checkpoint  # noqa: PLC0415
         self.ckpt = xla_checkpoint
@@ -116,9 +116,16 @@ class Sharded:
         if (attn != "sdpa" or loss != "plain" or self.remat_layers != n_layers) and model.config.dropout != 0:
             raise ValueError("the speed paths assume dropout 0 (V8 trains with dropout 0)")
         self.core = fast_v8.make_flash_core(mesh) if attn == "flash" else fast_v8.sdpa_core
+        # --scan-layers: the blocks run as one XLA While loop (fast_v8.LayerScan); its partitioner replaces remat
+        if scan_layers not in ("off",) + fast_v8.LayerScan.MODES:
+            raise ValueError(f"unknown --scan-layers {scan_layers}")
+        if scan_layers != "off" and (attn != "sdpa" or model.config.dropout != 0):
+            raise ValueError("--scan-layers needs --attn sdpa and dropout 0")
+        self.scan_mode = scan_layers
+        self.scan = fast_v8.LayerScan(model, self.core, scan_layers) if scan_layers != "off" else None
         # the plain path below is the s1-s9 code, kept byte-for-byte; any flag switches to forward_fast
         self.fast = (attn != "sdpa" or loss != "plain" or self.remat_layers != n_layers or emb_rows > 0 or self.mtp_stride > 1
-                     or emb_shard != "rows")
+                     or emb_shard != "rows" or scan_layers != "off")
 
     def spec(self, t: torch.Tensor):
         if self.emb_shard == "cols" and self.emb_param is not None and t is self.emb_param and t.shape[1] % self.n == 0:
@@ -126,6 +133,13 @@ class Sharded:
         if t.dim() >= 2 and t.shape[0] % self.n == 0:
             return ("fsdp",) + (None,) * (t.dim() - 1)
         return None
+
+    def stack_spec(self, stacked: torch.Tensor, per_block: torch.Tensor):
+        """a (n_layers, ...) stack of one block weight keeps that weight's split: layers dim whole, rest as before"""
+        ps = self.spec(per_block)
+        if ps is not None:
+            self.xs.mark_sharding(stacked, self.mesh, (None,) + tuple(ps))
+        return stacked
 
     def shard(self, t: torch.Tensor, spec=None):
         spec = spec if spec is not None else self.spec(t)
@@ -200,7 +214,12 @@ class Sharded:
         else:
             local, glob = m.masks(t, idx.device, doc_ids)
             local, glob, seg = self.batch_spec(local), self.batch_spec(glob), None
-        for i, block in enumerate(m.blocks):
+        if self.scan is not None and m.training:
+            if not fast_v8.blocks_uniform(cfg, t):
+                raise ValueError(f"--scan-layers needs window >= ctx ({cfg.window} < {t}): every block the same maths")
+            docs = doc_ids if doc_ids is not None else torch.zeros_like(idx)
+            x = self.batch_spec(self.scan(m.blocks, x, docs, cos, sin, spec=self.stack_spec))
+        for i, block in enumerate(m.blocks if self.scan is None or not m.training else []):
             mask = glob if block.is_global else local
             fn = functools.partial(fast_v8.block_forward, block, core=self.core)
             if self.remat and m.training and i < self.remat_layers:
@@ -378,6 +397,10 @@ def main() -> int:
     ap.add_argument("--fim-rate", type=float, default=0.5)
     ap.add_argument("--eval-every", type=int, default=250)
     ap.add_argument("--val-windows", type=int, default=16, help="windows per val source (multiple of the core count)")
+    ap.add_argument("--hq-share", type=float, default=0.0, help="sampling share of the high-quality sources (0 = manifests' mix)")
+    ap.add_argument("--hq-prefixes", default="finemath4_,fwedu4_,cosmo2_", help="source-name prefixes of the high-quality data")
+    ap.add_argument("--mix-json", default="", help="per-topic sampling multipliers from selfimprove/steer.py "
+                    '({"multipliers": {topic: m}}); empty = the manifests\' mix, unchanged. Validation is never reweighted')
     ap.add_argument("--save-every-min", type=float, default=45)
     ap.add_argument("--max-steps", type=int, default=10**9)
     ap.add_argument("--decay-steps", type=int, default=0, help="cool-down: lr falls to 0 over this many steps from "
@@ -406,6 +429,9 @@ def main() -> int:
                     "cores by vocab rows (s1-s11) or by d_model columns (scatter-add backward stays on each core)")
     ap.add_argument("--mtp-stride", type=int, default=1, help="MTP loss on every N-th position from a random offset "
                     "(unbiased, 1/N of the extra-head cost; 1 = all positions, the s1-s11 objective)")
+    ap.add_argument("--scan-layers", default="off", choices=["off", "save", "mincut"], help="run the blocks as one "
+                    "XLA loop: the host traces 1 block instead of all; save = keep all activations, mincut = keep "
+                    "matmul results and recompute the cheap ops (replaces --remat-layers for the blocks)")
     ap.add_argument("--prefetch", type=int, default=0, help="sampler draws made ahead on a background thread (0 = off)")
     ap.add_argument("--fuse-opt", action="store_true", help="optimizer step in the same graph as the last micro-batch")
     ap.add_argument("--save-local", action="store_true", help="periodic saves stay in --tmp-dir (fast disk); "
@@ -504,6 +530,19 @@ def main() -> int:
 
     roots = [Path(p) for p in a.data_roots.split(",") if p]
     train_src, weights = load_parts(roots, "train")
+    mix_info = None
+    if a.mix_json:
+        weights, mix_info = fast_v8.apply_mix(weights, {n: len(s) for n, s in train_src.items()},
+                                              fast_v8.source_topics(roots), json.loads(Path(a.mix_json).read_text()))
+        moved = sorted(mix_info["multipliers"].items(), key=lambda kv: -abs(math.log(kv[1])))[:8]
+        print(f"data mix from {a.mix_json}: {len(mix_info['multipliers'])} topics reweighted, biggest {moved}"
+              + (f" | UNKNOWN topics ignored: {mix_info['unknown_topics']}" if mix_info["unknown_topics"] else ""), flush=True)
+    hq_info = None
+    if a.hq_share > 0:                             # high-quality data share (docs/superpowers/specs/2026-12-31-v8-high-quality-data.md)
+        weights, hq_info = fast_v8.apply_hq_share(weights, {n: len(s) for n, s in train_src.items()},
+                                                  a.hq_prefixes.split(","), a.hq_share)
+        print("high-quality share:", json.dumps({k: v for k, v in hq_info.items() if k != "hq_sources"}),
+              f"| {len(hq_info['hq_sources'])} sources", flush=True)
     val_src, _ = load_parts(roots, "validation")
     print(f"sources: {len(train_src)} train | {sum(len(s) for s in train_src.values())/1e9:.2f}B tokens | "
           f"{len(val_src)} val", flush=True)
@@ -544,7 +583,8 @@ def main() -> int:
     # ---- move to TPU, one tensor at a time, sharded right away
     a.loss_chunk = a.loss_chunk or max(16, 512 * n_dev // a.batch)
     sh = Sharded(model, mesh, xs, n_dev, remat=not a.no_remat, attn=a.attn, loss=a.loss, chunk=a.loss_chunk,
-                 remat_layers=a.remat_layers, emb_rows=a.emb_rows, mtp_stride=a.mtp_stride, emb_shard=a.emb_shard)
+                 remat_layers=a.remat_layers, emb_rows=a.emb_rows, mtp_stride=a.mtp_stride, emb_shard=a.emb_shard,
+                 scan_layers=a.scan_layers)
     move_sharded(model, dev, sh)
     xm.wait_device_ops()
     tp = phase("weights -> TPU", tp)
@@ -578,11 +618,12 @@ def main() -> int:
     speed = {"draw": draw, "groups": groups, "attn": a.attn, "loss": a.loss, "loss_chunk": a.loss_chunk, "mtp_stride": a.mtp_stride,
              "remat_layers": sh.remat_layers if not a.no_remat else 0, "prefetch": a.prefetch, "fuse_opt": a.fuse_opt,
              "save_local": a.save_local, "emb_rows": a.emb_rows,
-             "emb_shard": a.emb_shard}
+             "emb_shard": a.emb_shard, "scan_layers": a.scan_layers}
     log({"event": "start", "step": step, "tokens_seen": tokens_seen, "opt_start": opt_start, "optimizer": OPT_NAME, "tokens_per_step": tokens_per_step,
          "batch": a.batch, "grad_accum": a.grad_accum, "remat": not a.no_remat, "cores": n_dev, "ctx": a.ctx,
          "params": model.num_parameters(), "resume": resume_path, "lr": a.lr, "warmup": a.warmup, "speed": speed,
-         "bench_steps": a.bench_steps})
+         "bench_steps": a.bench_steps, **({"mix": mix_info} if mix_info is not None else {}),
+         **({"hq": hq_info} if hq_info is not None else {})})
 
     hbm_state = {"failed": False}
 

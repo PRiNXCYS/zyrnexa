@@ -254,20 +254,6 @@ def test_emb_shard_cols_splits_only_the_table():
     assert torch.equal(T.Sharded.embed(stub, idx), m.tok_emb(idx))                # cols ignores --emb-rows
 
 
-if __name__ == "__main__":
-    random.seed(0)
-    fails = 0
-    for name, fn in sorted((k, v) for k, v in globals().items() if k.startswith("test_")):
-        try:
-            fn()
-            print(f"PASS {name}")
-        except Exception as e:  # noqa: BLE001
-            fails += 1
-            print(f"FAIL {name}: {e!r}")
-    print(f"{fails} failed" if fails else "all passed")
-    raise SystemExit(1 if fails else 0)
-
-
 def test_mtp_stride_is_unbiased_and_stride1_exact():
     m = _model()
     idx, tgt, doc = batch(b=4, t=64, seed=5)
@@ -282,3 +268,117 @@ def test_mtp_stride_is_unbiased_and_stride1_exact():
     assert abs(mean - float(pf["mtp"])) / float(pf["mtp"]) < 0.01, (mean, float(pf["mtp"]))
     xk, tk = fast_v8.mtp_slice(h, tgt, 2, 4)
     assert xk.shape[1] == tk.shape[1] == (64 - 2) // 4
+
+
+# ---------------------------------------------------------------- scan over layers
+def _scan_setup(seed=0):
+    torch.manual_seed(seed)
+    cfg = replace(TINY, dropout=0.0)
+    m = ZyrnexaModelV8(cfg).train()
+    b, t = 2, cfg.context_length
+    x = torch.randn(b, t, cfg.d_model, requires_grad=True)
+    docs = torch.tensor([[0] * (t // 2) + [1] * (t - t // 2), [3] * t])
+    cos, sin = m.rope_cos[:t], m.rope_sin[:t]
+    return m, cfg, x, docs, cos, sin
+
+
+def _loop_scan(fn, init, xs, partition_fn=None, is_fn_pure=None):
+    """reference scan: a Python loop over the leading dim of xs (torch_xla's scan has these semantics)"""
+    from torch.utils._pytree import tree_map
+    n = len(next(iter(xs[0].values())))
+    carry = init
+    for i in range(n):
+        carry, _ = fn(carry, tree_map(lambda v: v[i], xs))
+    return carry, None
+
+
+def _grads(out, m, x):
+    loss = (out.float() ** 2).mean()
+    ps = [p for b in m.blocks for p in b.parameters()]
+    return torch.autograd.grad(loss, [x] + ps)
+
+
+def test_layer_scan_equals_the_block_loop():
+    m, cfg, x, docs, cos, sin = _scan_setup()
+    assert fast_v8.blocks_uniform(cfg, cfg.context_length) and not fast_v8.blocks_uniform(replace(cfg, window=8), 32)
+    _, glob = m.masks(x.size(1), x.device, docs)
+    ref = x
+    for blk in m.blocks:
+        ref = fast_v8.block_forward(blk, ref, glob, None, cos, sin, core=fast_v8.sdpa_core)
+    sc = fast_v8.LayerScan(m, fast_v8.sdpa_core, "mincut", scan_fn=_loop_scan)
+    seen = []
+    out = sc(m.blocks, x, docs, cos, sin, spec=lambda st, p: seen.append((tuple(st.shape), tuple(p.shape))))
+    assert rel(out, ref) < 1e-6, rel(out, ref)
+    assert len(seen) == len(sc.names) and all(s[0] == len(m.blocks) and s[1:] == q for s, q in seen)
+    for a, b_ in zip(_grads(out, m, x), _grads(ref, m, x)):
+        assert rel(a, b_) < 1e-5, rel(a, b_)
+
+
+def test_layer_scan_body_traces_with_aot_partitioners():
+    """what torch_xla's scan does with the body: AOTAutograd traces it once and partitions fwd / bwd. Chaining the
+    compiled body over the layers must give the plain loop's outputs and gradients, for both partitioners."""
+    from functorch.compile import aot_function, default_partition, min_cut_rematerialization_partition, nop
+    for part in (default_partition, min_cut_rematerialization_partition):
+        m, cfg, x, docs, cos, sin = _scan_setup(1)
+        sc = fast_v8.LayerScan(m, fast_v8.sdpa_core, "mincut", scan_fn=_loop_scan)
+        compiled = aot_function(sc.body, fw_compiler=nop, bw_compiler=nop, partition_fn=part)
+        sc_aot = fast_v8.LayerScan(m, fast_v8.sdpa_core, "mincut", scan_fn=_loop_scan)
+        sc_aot.body = compiled
+        out = sc_aot(m.blocks, x, docs, cos, sin)
+        ref = sc(m.blocks, x, docs, cos, sin)
+        assert rel(out, ref) < 1e-5, (part.__name__, rel(out, ref))
+        for a, b_ in zip(_grads(out, m, x), _grads(ref, m, x)):
+            assert rel(a, b_) < 1e-4, (part.__name__, rel(a, b_))
+
+
+def test_apply_mix_moves_topic_shares_and_all_ones_change_nothing():
+    w = {"a1": 1.0, "a2": 0.5, "b": 1.0, "c": 2.0}
+    sizes = {"a1": 100, "a2": 300, "b": 200, "c": 50}
+    topics = {"a1": "py", "a2": "py", "b": "wiki", "c": "docs"}
+    same, info = fast_v8.apply_mix(w, sizes, topics, {"multipliers": {"py": 1.0, "wiki": 1.0}})
+    assert same == w and info["share_before"] == info["share_after"]
+    new, info = fast_v8.apply_mix(w, sizes, topics, {"session": 13, "multipliers": {"py": 1.25, "docs": 0.8, "nope": 2.0}})
+    assert new == {"a1": 1.25, "a2": 0.625, "b": 1.0, "c": 1.6} and info["unknown_topics"] == ["nope"]
+    tot0, tot1 = 100 + 150 + 200 + 100, 125 + 187.5 + 200 + 80
+    assert abs(info["share_before"]["py"] - 250 / tot0) < 1e-6 and abs(info["share_after"]["py"] - 312.5 / tot1) < 1e-6
+    assert abs(sum(info["share_after"].values()) - 1.0) < 1e-5 and info["session_mix"] == 13
+    for bad in ({"py": 0.0}, {"py": float("nan")}, {"py": 11.0}, {"py": "2"}):
+        try:
+            fast_v8.apply_mix(w, sizes, topics, {"multipliers": bad})
+            raise AssertionError(f"accepted {bad}")
+        except ValueError:
+            pass
+
+
+def test_apply_hq_share_hits_the_share_and_keeps_relative_weights():
+    w = {"code_python": 1.0, "enwiki": 1.0, "owasp": 2.0, "finemath4_0": 1.0, "finemath4_1": 1.0, "cosmo2_0": 0.5}
+    sizes = {"code_python": 700, "enwiki": 200, "owasp": 50, "finemath4_0": 300, "finemath4_1": 300, "cosmo2_0": 400}
+    for share in (0.25, 0.5, 0.75):
+        new, info = fast_v8.apply_hq_share(w, sizes, ["finemath4_", "fwedu4_", "cosmo2_"], share)
+        hq = sum(sizes[n] * new[n] for n in ("finemath4_0", "finemath4_1", "cosmo2_0"))
+        tot = sum(sizes[n] * new[n] for n in new)
+        assert abs(hq / tot - share) < 1e-9 and abs(info["share_after"] - share) < 1e-6 and info["applied"]
+        assert new["code_python"] == 1.0 and new["enwiki"] == 1.0 and new["owasp"] == 2.0      # others untouched
+        assert abs(new["cosmo2_0"] / new["finemath4_0"] - 0.5) < 1e-12                        # inside the group too
+    same, info = fast_v8.apply_hq_share({"a": 1.0}, {"a": 10}, ["finemath4_"], 0.5)          # no hq data: unchanged
+    assert same == {"a": 1.0} and not info["applied"]
+    for bad in (0.0, 1.0, -0.1, 1.5):
+        try:
+            fast_v8.apply_hq_share(w, sizes, ["finemath4_"], bad)
+            raise AssertionError(f"accepted share {bad}")
+        except ValueError:
+            pass
+
+
+if __name__ == "__main__":
+    random.seed(0)
+    fails = 0
+    for name, fn in sorted((k, v) for k, v in globals().items() if k.startswith("test_")):
+        try:
+            fn()
+            print(f"PASS {name}")
+        except Exception as e:  # noqa: BLE001
+            fails += 1
+            print(f"FAIL {name}: {e!r}")
+    print(f"{fails} failed" if fails else "all passed")
+    raise SystemExit(1 if fails else 0)

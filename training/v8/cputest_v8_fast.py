@@ -97,18 +97,27 @@ def main() -> int:
                  "--prefetch", "4", "--fuse-opt", "--xla-cache", f"{W}/cache_g"],
         "embcols": ["--batch", "16", "--grad-accum", "1", "--draw", "8", "--loss", "fused", "--emb-shard", "cols",
                     "--prefetch", "4", "--fuse-opt"],
+        # scan over layers: tiny's window is 16, so only at ctx 16 is every block the same maths (scan refuses
+        # otherwise); its own base at ctx 16, same checkpoint (the weights do not depend on ctx)
+        "base16": ["--batch", "8", "--grad-accum", "2", "--ctx", "16"],
+        "scan_mincut": ["--batch", "8", "--grad-accum", "2", "--ctx", "16", "--scan-layers", "mincut"],
+        "scan_save": ["--batch", "8", "--grad-accum", "2", "--ctx", "16", "--scan-layers", "save"],
+        "scan_fast": ["--batch", "16", "--grad-accum", "1", "--draw", "8", "--loss", "fused", "--loss-chunk", "16",
+                      "--ctx", "16", "--scan-layers", "mincut", "--prefetch", "4", "--fuse-opt"],
         "otherdata": ["--batch", "16", "--grad-accum", "1", "--val-windows", "16"],   # NEGATIVE control: one draw of 16
                                                                   # = different batches (val windows: separate data)
     }
     for n, f in cfgs.items():
         run("g_" + n, f + G + ["--gate-dump", f"{W}/g_{n}.json"])
     for n in cfgs:
-        if n != "base":
+        if n not in ("base", "base16") and not n.startswith("scan_"):
             gate("base", n)
+        elif n.startswith("scan_"):
+            gate("base16", n)
     b, b2 = (json.load(open(f"{W}/g_{n}.json")) if os.path.exists(f"{W}/g_{n}.json") else {} for n in ("base", "base2"))
     check("same setting twice is bit-identical", b.get("steps") and b.get("steps") == b2.get("steps")
           and b.get("grad_sq") == b2.get("grad_sq"))
-    for n in ("host", "fused", "groups", "remat1", "fast", "embcols"):
+    for n in ("host", "fused", "groups", "remat1", "fast", "embcols", "scan_mincut", "scan_save", "scan_fast"):
         g = summary["gates"].get(n, {})
         check(f"gate passes {n}", g.get("pass"), str({k: g.get(k) for k in ("step1_ce_rel", "step1_gnorm_rel",
                                                                              "tensor_worst_rel", "traj_max")}))
@@ -151,6 +160,11 @@ def main() -> int:
                                         f"{W}/out_embcols_save/latest.pt"])
     st = next((e for e in ev if e.get("event") == "start"), {})
     check("emb-shard cols: resumes from its own save", rc == 0 and st.get("step") == 38, f"exit {rc}, step {st.get('step')}")
+    # scan over layers trains, evaluates (eval uses the plain block loop), saves and self-checks
+    rc, ev = run("scan_train", L + ["--ctx", "16", "--loss-chunk", "16", "--scan-layers", "mincut", "--max-steps", "38",
+                                    "--eval-every", "4", "--save-every-min", "0", "--selfcheck-step", "3", "--resume", ck])
+    check("scan-layers: trains, evals, saves and self-checks", rc == 0 and any(e.get("event") == "selfcheck_ok" for e in ev)
+          and os.path.exists(f"{W}/out_scan_train/latest.pt"), f"exit {rc}")
     rc, ev = run("local2", L + ["--max-steps", "42", "--save-local", "--resume",
                                 f"{W}/out_local1/latest.pt,{W}/tmp_local1/latest.pt"])
     st = next((e for e in ev if e.get("event") == "start"), {})

@@ -169,6 +169,81 @@ def block_forward(block, x, mask, seg, cos, sin, core):
     return x + block.mlp(block.norm2(x))
 
 
+# ---------------------------------------------------------------- scan over layers
+def blocks_uniform(cfg, ctx: int) -> bool:
+    """scan needs every block to do the same maths: local attention == global attention at this context"""
+    return cfg.window <= 0 or cfg.window >= ctx
+
+
+class _BlockCall(torch.nn.Module):
+    """one block as a module whose parameters functional_call can swap (the template lives on the meta device)"""
+
+    def __init__(self, block, core):
+        super().__init__()
+        self.b, self.core = block, core
+
+    def forward(self, x, mask, cos, sin):
+        return block_forward(self.b, x, mask, None, cos, sin, core=self.core)
+
+
+class LayerScan:
+    """The model's identical blocks as ONE loop on the device (torch_xla.experimental.scan, an XLA While op).
+
+    Why: the host then traces one block per step instead of n_layers (s11: 1.94 s of host tracing per step vs 1.20 s
+    of TPU work), and AOTAutograd's partitioner picks what the backward keeps:
+      "save"   = keep everything the backward needs (no recompute: like --remat-layers 0)
+      "mincut" = min-cut rematerialisation: keeps matmul results, recomputes the cheap element-wise ops
+                 (norms, RoPE, SiLU, masks) - most of the memory saving of full recompute for a few % of its cost
+    Everything that changes per batch (document ids) and the RoPE tables enter as per-layer inputs (xs), never as
+    closures: scan caches the traced block, and a captured tensor would stay the first step's tensor forever.
+    The masks are rebuilt inside each layer from the document ids (cheap compares; no T x T tensor per layer kept).
+    """
+
+    MODES = ("save", "mincut")
+
+    def __init__(self, model, core, mode: str, scan_fn=None, partition_fn=None):
+        if mode not in self.MODES:
+            raise ValueError(f"unknown scan mode {mode!r}")
+        from model_v8 import Block  # noqa: PLC0415
+        if any(True for b in model.blocks for _ in b.buffers()):
+            raise ValueError("scan: the blocks must have no buffers")
+        with torch.device("meta"):
+            self.call = _BlockCall(Block(model.config, 0), core)
+        self.names = [n for n, _ in model.blocks[0].named_parameters()]
+        self.mode, self.scan_fn, self.partition_fn = mode, scan_fn, partition_fn
+        masks = model.masks
+
+        def body(carry, xs):
+            params, docs, cos, sin = xs
+            _, glob = masks(docs.size(-1), docs.device, docs)
+            out = torch.func.functional_call(self.call, {"b." + k: v for k, v in params.items()}, (carry, glob, cos, sin))
+            return out, None
+        self.body = body          # one function object for the whole run: scan's trace cache is keyed by it
+
+    def _resolve(self):
+        if self.scan_fn is None:
+            from functorch.compile import default_partition, min_cut_rematerialization_partition  # noqa: PLC0415
+            from torch_xla.experimental.scan import scan  # noqa: PLC0415
+            self.scan_fn = scan
+            self.partition_fn = min_cut_rematerialization_partition if self.mode == "mincut" else default_partition
+
+    def __call__(self, blocks, x, docs, cos, sin, spec=None):
+        """spec(stacked, per_block_param): optional sharding hint for each stacked (n_layers, ...) weight"""
+        self._resolve()
+        n = len(blocks)
+        per = [dict(b.named_parameters()) for b in blocks]
+        params = {}
+        for name in self.names:
+            st = torch.stack([p[name] for p in per])
+            if spec is not None:
+                spec(st, per[0][name])
+            params[name] = st
+        rep = lambda t: t.unsqueeze(0).expand(n, *t.shape)  # noqa: E731
+        out, _ = self.scan_fn(self.body, x, (params, rep(docs), rep(cos), rep(sin)),
+                              partition_fn=self.partition_fn, is_fn_pure=True)
+        return out
+
+
 # ---------------------------------------------------------------- data prefetch
 class Prefetcher:
     """Runs sampler.next() on a background thread, in order: the batches are exactly the ones the sampler would give."""
@@ -200,3 +275,66 @@ def take(source, draws: int):
     if draws == 1:
         return got[0]
     return tuple(torch.cat(parts, 0) for parts in zip(*got))
+
+
+# ---------------------------------------------------------------- data mix steering (selfimprove/steer.py)
+def source_topics(roots) -> dict:
+    """data source name -> its topic (the manifest's "source" field: code_python, enwiki ...)"""
+    import json
+    from pathlib import Path
+    out = {}
+    for mf in sorted(p for r in roots for p in Path(r).rglob("manifest_v8_*.json")):
+        for name, e in json.loads(mf.read_text()).get("sources", {}).items():
+            out[name] = e.get("source", name)
+    return out
+
+
+def apply_hq_share(weights: dict, sizes: dict, prefixes, share: float):
+    """Scale the weights of the high-quality sources (names starting with one of `prefixes`) by one factor so that
+    they get exactly `share` of the sampling mass (size x weight); every other source keeps its relative weight, and
+    inside each group the relative weights stay as they were. Returns (new weights, info for the log)."""
+    if not 0.0 < share < 1.0:
+        raise ValueError(f"hq share must be in (0, 1), got {share}")
+    pre = tuple(p for p in prefixes if p)
+    hq = {n for n in weights if n in sizes and n.startswith(pre)}
+    mass = lambda ws, names: sum(sizes[n] * ws[n] for n in names)
+    others = [n for n in weights if n in sizes and n not in hq]
+    H, O = mass(weights, hq), mass(weights, others)
+    if not hq or H <= 0 or O <= 0:
+        return dict(weights), {"hq_share": share, "hq_sources": sorted(hq), "applied": False,
+                               "why": "no high-quality sources in the data" if not hq else "empty group"}
+    f = share * O / ((1.0 - share) * H)
+    new = {n: (w * f if n in hq else w) for n, w in weights.items()}
+    got = mass(new, hq) / (mass(new, hq) + O)
+    return new, {"hq_share": share, "applied": True, "factor": round(f, 6), "share_before": round(H / (H + O), 6),
+                 "share_after": round(got, 6), "hq_sources": sorted(hq),
+                 "hq_tokens": int(sum(sizes[n] for n in hq)), "other_tokens": int(sum(sizes[n] for n in others))}
+
+
+def apply_mix(weights: dict, sizes: dict, topics: dict, mix: dict, lo: float = 0.1, hi: float = 10.0):
+    """Multiply every source's manifest weight by its topic's multiplier ({"multipliers": {topic: m}}; topics not
+    listed keep 1.0). The sampler draws a source with probability size x weight, so the share of each topic moves
+    by its multiplier (renormalised). Returns (new weights, info for the log)."""
+    mult = mix.get("multipliers", {})
+    bad = {t: m for t, m in mult.items()
+           if not (isinstance(m, (int, float)) and math.isfinite(float(m)) and lo <= float(m) <= hi)}
+    if bad:
+        raise ValueError(f"mix multipliers outside [{lo}, {hi}]: {bad}")
+    known = set(topics.values())
+    new = {n: w * float(mult.get(topics.get(n, n), 1.0)) for n, w in weights.items()}
+
+    def shares(ws):
+        tot = sum(sizes[n] * ws[n] for n in ws if n in sizes) or 1.0
+        acc: dict = {}
+        for n in ws:
+            if n in sizes:
+                t = topics.get(n, n)
+                acc[t] = acc.get(t, 0.0) + sizes[n] * ws[n] / tot
+        return acc
+
+    s0, s1 = shares(weights), shares(new)
+    info = {"session_mix": mix.get("session"), "multipliers": {t: float(m) for t, m in mult.items() if t in known},
+            "unknown_topics": sorted(set(mult) - known),
+            "share_before": {t: round(v, 6) for t, v in sorted(s0.items())},
+            "share_after": {t: round(v, 6) for t, v in sorted(s1.items())}}
+    return new, info
