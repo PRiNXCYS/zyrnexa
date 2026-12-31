@@ -1,0 +1,315 @@
+{
+ "sha256": "417901747bd95c733963354ec2714fb84176b3c174b10de7d5fc833e6cc77c30",
+ "version": 1,
+ "created": "2026-12-30 11:06",
+ "topics": {
+  "attack": [
+   39,
+   22
+  ],
+  "capec": [
+   17,
+   10
+  ],
+  "cisa_kev": [
+   14,
+   7
+  ],
+  "code_c": [
+   40,
+   24
+  ],
+  "code_c-sharp": [
+   40,
+   24
+  ],
+  "code_cpp": [
+   40,
+   24
+  ],
+  "code_css": [
+   40,
+   24
+  ],
+  "code_dart": [
+   40,
+   24
+  ],
+  "code_go": [
+   40,
+   24
+  ],
+  "code_html": [
+   40,
+   24
+  ],
+  "code_java": [
+   40,
+   24
+  ],
+  "code_javascript": [
+   40,
+   24
+  ],
+  "code_kotlin": [
+   40,
+   24
+  ],
+  "code_php": [
+   40,
+   24
+  ],
+  "code_powershell": [
+   40,
+   24
+  ],
+  "code_python": [
+   40,
+   24
+  ],
+  "code_r": [
+   40,
+   24
+  ],
+  "code_rust": [
+   40,
+   24
+  ],
+  "code_shell": [
+   40,
+   24
+  ],
+  "code_sql": [
+   40,
+   24
+  ],
+  "code_swift": [
+   40,
+   24
+  ],
+  "code_typescript": [
+   40,
+   24
+  ],
+  "codeql": [
+   40,
+   24
+  ],
+  "commits_c": [
+   40,
+   24
+  ],
+  "commits_cpp": [
+   40,
+   24
+  ],
+  "commits_csharp": [
+   40,
+   24
+  ],
+  "commits_go": [
+   40,
+   24
+  ],
+  "commits_java": [
+   40,
+   24
+  ],
+  "commits_javascript": [
+   40,
+   24
+  ],
+  "commits_kotlin": [
+   40,
+   24
+  ],
+  "commits_php": [
+   40,
+   24
+  ],
+  "commits_python": [
+   40,
+   24
+  ],
+  "commits_rust": [
+   40,
+   24
+  ],
+  "commits_shell": [
+   40,
+   24
+  ],
+  "commits_sql": [
+   40,
+   24
+  ],
+  "commits_swift": [
+   40,
+   24
+  ],
+  "commits_typescript": [
+   40,
+   24
+  ],
+  "docs_go": [
+   12,
+   6
+  ],
+  "docs_kotlin": [
+   10,
+   6
+  ],
+  "docs_mdn": [
+   40,
+   24
+  ],
+  "docs_react": [
+   7,
+   4
+  ],
+  "docs_supabase": [
+   23,
+   13
+  ],
+  "enwiki": [
+   40,
+   24
+  ],
+  "fineweb_edu_0": [
+   40,
+   24
+  ],
+  "fineweb_edu_1": [
+   40,
+   24
+  ],
+  "fineweb_edu_2": [
+   40,
+   24
+  ],
+  "fineweb_edu_3": [
+   40,
+   24
+  ],
+  "ghsa": [
+   40,
+   24
+  ],
+  "jupyter": [
+   40,
+   24
+  ],
+  "mitre_cwe": [
+   25,
+   15
+  ],
+  "nuclei": [
+   40,
+   24
+  ],
+  "nvd_cve": [
+   40,
+   24
+  ],
+  "openstax": [
+   9,
+   4
+  ],
+  "openwebmath": [
+   40,
+   24
+  ],
+  "pes2o": [
+   40,
+   24
+  ],
+  "postgres": [
+   19,
+   10
+  ],
+  "python_docs": [
+   19,
+   10
+  ],
+  "rfc_all": [
+   40,
+   24
+  ],
+  "se_askubuntu": [
+   40,
+   24
+  ],
+  "se_chemistry": [
+   40,
+   24
+  ],
+  "se_codereview": [
+   40,
+   24
+  ],
+  "se_crypto": [
+   40,
+   24
+  ],
+  "se_cs": [
+   40,
+   24
+  ],
+  "se_dba": [
+   40,
+   24
+  ],
+  "se_devops": [
+   16,
+   9
+  ],
+  "se_electronics": [
+   40,
+   24
+  ],
+  "se_math": [
+   40,
+   24
+  ],
+  "se_networkengineering": [
+   40,
+   24
+  ],
+  "se_physics": [
+   40,
+   24
+  ],
+  "se_reverseengineering": [
+   38,
+   22
+  ],
+  "se_security": [
+   40,
+   24
+  ],
+  "se_serverfault": [
+   40,
+   24
+  ],
+  "se_softwareengineering": [
+   40,
+   24
+  ],
+  "se_superuser": [
+   40,
+   24
+  ],
+  "se_unix": [
+   40,
+   24
+  ],
+  "sigma": [
+   40,
+   24
+  ],
+  "simplewiki": [
+   40,
+   24
+  ]
+ }
+}

@@ -1,0 +1,625 @@
+{
+ "sha256": "417901747bd95c733963354ec2714fb84176b3c174b10de7d5fc833e6cc77c30",
+ "topics": 77,
+ "passages": 4482,
+ "tokens": 1376193,
+ "build_s": 32,
+ "per_topic": {
+  "attack": {
+   "docs_available": 61,
+   "exam": 39,
+   "probe": 22,
+   "chars": 66297,
+   "mix_weight": 2.0,
+   "tokens": 14182
+  },
+  "capec": {
+   "docs_available": 27,
+   "exam": 17,
+   "probe": 10,
+   "chars": 36120,
+   "mix_weight": 2.0,
+   "tokens": 6850
+  },
+  "cisa_kev": {
+   "docs_available": 21,
+   "exam": 14,
+   "probe": 7,
+   "chars": 15895,
+   "mix_weight": 2.0,
+   "tokens": 3126
+  },
+  "code_c": {
+   "docs_available": 4176,
+   "exam": 40,
+   "probe": 24,
+   "chars": 74202,
+   "mix_weight": 2.0,
+   "tokens": 21068
+  },
+  "code_c-sharp": {
+   "docs_available": 3448,
+   "exam": 40,
+   "probe": 24,
+   "chars": 92432,
+   "mix_weight": 2.0,
+   "tokens": 20417
+  },
+  "code_cpp": {
+   "docs_available": 2298,
+   "exam": 40,
+   "probe": 24,
+   "chars": 84085,
+   "mix_weight": 2.0,
+   "tokens": 22461
+  },
+  "code_css": {
+   "docs_available": 823,
+   "exam": 40,
+   "probe": 24,
+   "chars": 64449,
+   "mix_weight": 2.0,
+   "tokens": 21339
+  },
+  "code_dart": {
+   "docs_available": 739,
+   "exam": 40,
+   "probe": 24,
+   "chars": 95562,
+   "mix_weight": 2.0,
+   "tokens": 21744
+  },
+  "code_go": {
+   "docs_available": 5295,
+   "exam": 40,
+   "probe": 24,
+   "chars": 64799,
+   "mix_weight": 2.0,
+   "tokens": 20573
+  },
+  "code_html": {
+   "docs_available": 890,
+   "exam": 40,
+   "probe": 24,
+   "chars": 75590,
+   "mix_weight": 2.0,
+   "tokens": 21538
+  },
+  "code_java": {
+   "docs_available": 4393,
+   "exam": 40,
+   "probe": 24,
+   "chars": 88686,
+   "mix_weight": 2.0,
+   "tokens": 21216
+  },
+  "code_javascript": {
+   "docs_available": 8613,
+   "exam": 40,
+   "probe": 24,
+   "chars": 73237,
+   "mix_weight": 2.0,
+   "tokens": 19286
+  },
+  "code_kotlin": {
+   "docs_available": 1979,
+   "exam": 40,
+   "probe": 24,
+   "chars": 89227,
+   "mix_weight": 2.0,
+   "tokens": 21205
+  },
+  "code_php": {
+   "docs_available": 2833,
+   "exam": 40,
+   "probe": 24,
+   "chars": 89357,
+   "mix_weight": 2.0,
+   "tokens": 22251
+  },
+  "code_powershell": {
+   "docs_available": 644,
+   "exam": 40,
+   "probe": 24,
+   "chars": 79800,
+   "mix_weight": 2.0,
+   "tokens": 20559
+  },
+  "code_python": {
+   "docs_available": 21136,
+   "exam": 40,
+   "probe": 24,
+   "chars": 79225,
+   "mix_weight": 3.0,
+   "tokens": 20682
+  },
+  "code_r": {
+   "docs_available": 238,
+   "exam": 40,
+   "probe": 24,
+   "chars": 69953,
+   "mix_weight": 1.0,
+   "tokens": 21290
+  },
+  "code_rust": {
+   "docs_available": 1672,
+   "exam": 40,
+   "probe": 24,
+   "chars": 85440,
+   "mix_weight": 2.0,
+   "tokens": 22372
+  },
+  "code_shell": {
+   "docs_available": 4331,
+   "exam": 40,
+   "probe": 24,
+   "chars": 62025,
+   "mix_weight": 2.0,
+   "tokens": 18784
+  },
+  "code_sql": {
+   "docs_available": 2271,
+   "exam": 40,
+   "probe": 24,
+   "chars": 70581,
+   "mix_weight": 2.0,
+   "tokens": 19589
+  },
+  "code_swift": {
+   "docs_available": 1488,
+   "exam": 40,
+   "probe": 24,
+   "chars": 89652,
+   "mix_weight": 2.0,
+   "tokens": 21074
+  },
+  "code_typescript": {
+   "docs_available": 7997,
+   "exam": 40,
+   "probe": 24,
+   "chars": 74191,
+   "mix_weight": 3.0,
+   "tokens": 19202
+  },
+  "codeql": {
+   "docs_available": 212,
+   "exam": 40,
+   "probe": 24,
+   "chars": 74916,
+   "mix_weight": 2.0,
+   "tokens": 19109
+  },
+  "commits_c": {
+   "docs_available": 306,
+   "exam": 40,
+   "probe": 24,
+   "chars": 56651,
+   "mix_weight": 1.0,
+   "tokens": 18054
+  },
+  "commits_cpp": {
+   "docs_available": 1474,
+   "exam": 40,
+   "probe": 24,
+   "chars": 63527,
+   "mix_weight": 1.0,
+   "tokens": 18241
+  },
+  "commits_csharp": {
+   "docs_available": 1157,
+   "exam": 40,
+   "probe": 24,
+   "chars": 56235,
+   "mix_weight": 1.0,
+   "tokens": 18638
+  },
+  "commits_go": {
+   "docs_available": 2022,
+   "exam": 40,
+   "probe": 24,
+   "chars": 53704,
+   "mix_weight": 1.0,
+   "tokens": 17718
+  },
+  "commits_java": {
+   "docs_available": 2286,
+   "exam": 40,
+   "probe": 24,
+   "chars": 70069,
+   "mix_weight": 1.0,
+   "tokens": 18162
+  },
+  "commits_javascript": {
+   "docs_available": 3097,
+   "exam": 40,
+   "probe": 24,
+   "chars": 61855,
+   "mix_weight": 1.0,
+   "tokens": 17014
+  },
+  "commits_kotlin": {
+   "docs_available": 589,
+   "exam": 40,
+   "probe": 24,
+   "chars": 68552,
+   "mix_weight": 1.0,
+   "tokens": 18367
+  },
+  "commits_php": {
+   "docs_available": 1373,
+   "exam": 40,
+   "probe": 24,
+   "chars": 59952,
+   "mix_weight": 1.0,
+   "tokens": 16795
+  },
+  "commits_python": {
+   "docs_available": 5102,
+   "exam": 40,
+   "probe": 24,
+   "chars": 66425,
+   "mix_weight": 1.0,
+   "tokens": 18086
+  },
+  "commits_rust": {
+   "docs_available": 1212,
+   "exam": 40,
+   "probe": 24,
+   "chars": 64485,
+   "mix_weight": 1.0,
+   "tokens": 17672
+  },
+  "commits_shell": {
+   "docs_available": 936,
+   "exam": 40,
+   "probe": 24,
+   "chars": 53412,
+   "mix_weight": 1.0,
+   "tokens": 16608
+  },
+  "commits_sql": {
+   "docs_available": 252,
+   "exam": 40,
+   "probe": 24,
+   "chars": 60507,
+   "mix_weight": 1.0,
+   "tokens": 16933
+  },
+  "commits_swift": {
+   "docs_available": 584,
+   "exam": 40,
+   "probe": 24,
+   "chars": 67767,
+   "mix_weight": 1.0,
+   "tokens": 16679
+  },
+  "commits_typescript": {
+   "docs_available": 2548,
+   "exam": 40,
+   "probe": 24,
+   "chars": 66679,
+   "mix_weight": 1.0,
+   "tokens": 17127
+  },
+  "docs_go": {
+   "docs_available": 18,
+   "exam": 12,
+   "probe": 6,
+   "chars": 28660,
+   "mix_weight": 2.0,
+   "tokens": 6772
+  },
+  "docs_kotlin": {
+   "docs_available": 16,
+   "exam": 10,
+   "probe": 6,
+   "chars": 28128,
+   "mix_weight": 2.0,
+   "tokens": 6113
+  },
+  "docs_mdn": {
+   "docs_available": 686,
+   "exam": 40,
+   "probe": 24,
+   "chars": 91251,
+   "mix_weight": 2.0,
+   "tokens": 21390
+  },
+  "docs_react": {
+   "docs_available": 11,
+   "exam": 7,
+   "probe": 4,
+   "chars": 15785,
+   "mix_weight": 2.0,
+   "tokens": 3643
+  },
+  "docs_supabase": {
+   "docs_available": 36,
+   "exam": 23,
+   "probe": 13,
+   "chars": 58383,
+   "mix_weight": 2.0,
+   "tokens": 13219
+  },
+  "enwiki": {
+   "docs_available": 6433,
+   "exam": 40,
+   "probe": 24,
+   "chars": 82346,
+   "mix_weight": 2.0,
+   "tokens": 19277
+  },
+  "fineweb_edu_0": {
+   "docs_available": 2507,
+   "exam": 40,
+   "probe": 24,
+   "chars": 94497,
+   "mix_weight": 1.0,
+   "tokens": 19537
+  },
+  "fineweb_edu_1": {
+   "docs_available": 2473,
+   "exam": 40,
+   "probe": 24,
+   "chars": 94688,
+   "mix_weight": 1.0,
+   "tokens": 19285
+  },
+  "fineweb_edu_2": {
+   "docs_available": 2508,
+   "exam": 40,
+   "probe": 24,
+   "chars": 101296,
+   "mix_weight": 1.0,
+   "tokens": 20528
+  },
+  "fineweb_edu_3": {
+   "docs_available": 2464,
+   "exam": 40,
+   "probe": 24,
+   "chars": 95675,
+   "mix_weight": 1.0,
+   "tokens": 19655
+  },
+  "ghsa": {
+   "docs_available": 1529,
+   "exam": 40,
+   "probe": 24,
+   "chars": 74927,
+   "mix_weight": 2.0,
+   "tokens": 18005
+  },
+  "jupyter": {
+   "docs_available": 321,
+   "exam": 40,
+   "probe": 24,
+   "chars": 90989,
+   "mix_weight": 1.0,
+   "tokens": 23767
+  },
+  "mitre_cwe": {
+   "docs_available": 40,
+   "exam": 25,
+   "probe": 15,
+   "chars": 62441,
+   "mix_weight": 2.0,
+   "tokens": 11899
+  },
+  "nuclei": {
+   "docs_available": 680,
+   "exam": 40,
+   "probe": 24,
+   "chars": 66704,
+   "mix_weight": 2.0,
+   "tokens": 21317
+  },
+  "nvd_cve": {
+   "docs_available": 1960,
+   "exam": 40,
+   "probe": 24,
+   "chars": 34612,
+   "mix_weight": 1.0,
+   "tokens": 10764
+  },
+  "openstax": {
+   "docs_available": 13,
+   "exam": 9,
+   "probe": 4,
+   "chars": 19814,
+   "mix_weight": 1.0,
+   "tokens": 4066
+  },
+  "openwebmath": {
+   "docs_available": 4894,
+   "exam": 40,
+   "probe": 24,
+   "chars": 77257,
+   "mix_weight": 1.0,
+   "tokens": 19257
+  },
+  "pes2o": {
+   "docs_available": 34533,
+   "exam": 40,
+   "probe": 24,
+   "chars": 76360,
+   "mix_weight": 1.0,
+   "tokens": 14897
+  },
+  "postgres": {
+   "docs_available": 29,
+   "exam": 19,
+   "probe": 10,
+   "chars": 43804,
+   "mix_weight": 2.0,
+   "tokens": 10300
+  },
+  "python_docs": {
+   "docs_available": 29,
+   "exam": 19,
+   "probe": 10,
+   "chars": 45436,
+   "mix_weight": 2.0,
+   "tokens": 10382
+  },
+  "rfc_all": {
+   "docs_available": 399,
+   "exam": 40,
+   "probe": 24,
+   "chars": 109052,
+   "mix_weight": 2.0,
+   "tokens": 24698
+  },
+  "se_askubuntu": {
+   "docs_available": 1519,
+   "exam": 40,
+   "probe": 24,
+   "chars": 83212,
+   "mix_weight": 1.0,
+   "tokens": 20667
+  },
+  "se_chemistry": {
+   "docs_available": 236,
+   "exam": 40,
+   "probe": 24,
+   "chars": 83619,
+   "mix_weight": 1.0,
+   "tokens": 19555
+  },
+  "se_codereview": {
+   "docs_available": 635,
+   "exam": 40,
+   "probe": 24,
+   "chars": 97715,
+   "mix_weight": 1.0,
+   "tokens": 23728
+  },
+  "se_crypto": {
+   "docs_available": 195,
+   "exam": 40,
+   "probe": 24,
+   "chars": 88244,
+   "mix_weight": 1.0,
+   "tokens": 20804
+  },
+  "se_cs": {
+   "docs_available": 254,
+   "exam": 40,
+   "probe": 24,
+   "chars": 80949,
+   "mix_weight": 1.0,
+   "tokens": 19828
+  },
+  "se_dba": {
+   "docs_available": 513,
+   "exam": 40,
+   "probe": 24,
+   "chars": 93371,
+   "mix_weight": 1.0,
+   "tokens": 21699
+  },
+  "se_devops": {
+   "docs_available": 25,
+   "exam": 16,
+   "probe": 9,
+   "chars": 37489,
+   "mix_weight": 1.0,
+   "tokens": 8068
+  },
+  "se_electronics": {
+   "docs_available": 913,
+   "exam": 40,
+   "probe": 24,
+   "chars": 89652,
+   "mix_weight": 1.0,
+   "tokens": 20396
+  },
+  "se_math": {
+   "docs_available": 5592,
+   "exam": 40,
+   "probe": 24,
+   "chars": 70300,
+   "mix_weight": 1.0,
+   "tokens": 20027
+  },
+  "se_networkengineering": {
+   "docs_available": 112,
+   "exam": 40,
+   "probe": 24,
+   "chars": 87991,
+   "mix_weight": 1.0,
+   "tokens": 20489
+  },
+  "se_physics": {
+   "docs_available": 1116,
+   "exam": 40,
+   "probe": 24,
+   "chars": 82172,
+   "mix_weight": 1.0,
+   "tokens": 19526
+  },
+  "se_reverseengineering": {
+   "docs_available": 60,
+   "exam": 38,
+   "probe": 22,
+   "chars": 79720,
+   "mix_weight": 1.0,
+   "tokens": 19510
+  },
+  "se_security": {
+   "docs_available": 434,
+   "exam": 40,
+   "probe": 24,
+   "chars": 97098,
+   "mix_weight": 1.0,
+   "tokens": 20732
+  },
+  "se_serverfault": {
+   "docs_available": 1459,
+   "exam": 40,
+   "probe": 24,
+   "chars": 83993,
+   "mix_weight": 1.0,
+   "tokens": 20428
+  },
+  "se_softwareengineering": {
+   "docs_available": 498,
+   "exam": 40,
+   "probe": 24,
+   "chars": 104920,
+   "mix_weight": 1.0,
+   "tokens": 21937
+  },
+  "se_superuser": {
+   "docs_available": 1949,
+   "exam": 40,
+   "probe": 24,
+   "chars": 80399,
+   "mix_weight": 1.0,
+   "tokens": 18761
+  },
+  "se_unix": {
+   "docs_available": 1143,
+   "exam": 40,
+   "probe": 24,
+   "chars": 80528,
+   "mix_weight": 1.0,
+   "tokens": 20851
+  },
+  "sigma": {
+   "docs_available": 214,
+   "exam": 40,
+   "probe": 24,
+   "chars": 66734,
+   "mix_weight": 2.0,
+   "tokens": 18602
+  },
+  "simplewiki": {
+   "docs_available": 1225,
+   "exam": 40,
+   "probe": 24,
+   "chars": 66781,
+   "mix_weight": 1.0,
+   "tokens": 15803
+  }
+ }
+}
