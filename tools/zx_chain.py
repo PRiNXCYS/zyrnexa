@@ -32,6 +32,9 @@ BOARD = ROOT / "work" / "zx_status.md"
 SMALL = r"(\.log$|train_log\.jsonl$|speed/.*\.json$)"
 WATCH: list = []   # other lanes shown on the board (status only); private lanes add theirs
 V8_FLAGS = ["--save-local", "--extra", "--log-every 50"]   # 2026-12-29: 1 host sync per 50 steps, not 10 (~5% on the device-bound path)
+# checkpoint averaging (2026-12-31, user: "everything on s14"): avg.pt = mean of the last AVG_LAST saves + its eval;
+# CPU tests (torch: zyrnexa-v8-avg-cputest v2, JAX: tests_train_v8_jax 16/16) show training + latest.pt unchanged
+AVG_FROM, AVG_LAST = 14, 4
 # V8 preview: once, after this session, a short cool-down copy (lr to 0) of its checkpoint becomes "V8 preview".
 # It is its own notebook with its own output, so the main line keeps training from the same checkpoint untouched.
 PREVIEW_AFTER, PREVIEW_STEPS, PREVIEW_ID = 10, 1200, "zyrnexa-v8-preview-1"
@@ -399,6 +402,37 @@ def _gate_verdict(n: int):
         return None
 
 
+HQ_DD = ROOT / "kaggle" / "HQ_DD.json"            # part -> filtered copy without exact duplicates (2027-01-01)
+HQ_DD_PARTS = ["v8hqw-a", "v8hqw-b", "v8hqc-b", "v8hqc-c", "v8hqc-d"]   # tools/build_kaggle_v8_filter.py kernels
+
+
+def check_hq_dd(dry: bool) -> None:
+    """When a filter kernel zyrnexa-v8-prep-<part>dd is COMPLETE and its log shows the filter summary (no
+    traceback), map <part> -> <part>dd in kaggle/HQ_DD.json so next_hq trains on the filtered copy."""
+    dd = json.loads(HQ_DD.read_text()) if HQ_DD.exists() else {}
+    for part in HQ_DD_PARTS:
+        if part in dd:
+            continue
+        slug = f"{USER}/zyrnexa-v8-prep-{part}dd"
+        if "COMPLETE" not in kaggle("kernels", "status", slug).upper():
+            continue
+        d = CHAIN / "hq_dd" / part
+        shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
+        kaggle("kernels", "output", slug, "-p", str(d), "--file-pattern", r".*\.log$", timeout=600)
+        logs = sorted(d.rglob("*.log"))
+        txt = logs[0].read_text(encoding="utf-8", errors="replace") if logs else ""
+        if "dropped_documents" in txt and "Traceback" not in txt:
+            dd[part] = part + "dd"
+            note(f"HQ filtered copy ready: {part} -> {part}dd")
+            if not dry:
+                HQ_DD.write_text(json.dumps(dd, indent=1))
+        else:
+            note(f"HQ filter {part}dd finished without a clean summary; the original part stays in use")
+            dd[part] = part                                  # noted once; keep the original
+            if not dry:
+                HQ_DD.write_text(json.dumps(dd, indent=1))
+
+
 def next_hq(n: int, nxt: int):
     """(runner args, note, ledger entry) or a hold message (str)"""
     if nxt < HQ_START or not HQ_ON.exists():
@@ -409,6 +443,8 @@ def next_hq(n: int, nxt: int):
         ready = []
     if len(ready) < HQ_MIN_PARTS:
         return [], f"; HQ data not ready ({len(ready)} parts)", None
+    dd = json.loads(HQ_DD.read_text()) if HQ_DD.exists() else {}
+    ready = [dd.get(p, p) for p in ready]              # filtered copies (no exact duplicates) where finished
     led = json.loads(HQ_LEDGER.read_text()) if HQ_LEDGER.exists() else []
     last = led[-1] if led else None
     if last is None or last["session"] != n:          # the session before trained without HQ: start (or restart) low
@@ -496,8 +532,11 @@ def push_next(n: int, info: dict, dry: bool) -> str:
         return hq
     hq_args, hq_note, hq_entry = hq
     mix_args, mix_note = mix_args + hq_args, mix_note + hq_note
+    flags = list(V8_FLAGS)
+    if nxt >= AVG_FROM and (ROOT / "kaggle" / "AVG_CPU_OK").exists():   # output-only: training is untouched (tested)
+        flags[flags.index("--extra") + 1] += f" --avg-last {AVG_LAST}"
     cmd = [sys.executable, "tools/build_kaggle_v8_tpu_runner.py", "--session", str(nxt),
-           "--prev", f"{USER}/zyrnexa-v8-train-tpu-s{n}", *V8_FLAGS, "--total-h", str(budget)]
+           "--prev", f"{USER}/zyrnexa-v8-train-tpu-s{n}", *flags, "--total-h", str(budget)]
     trial, mark = TRIAL_MARK, None
     if info["fast"] and not trial.exists() and budget >= TRIAL_MIN_H:
         # (a short end-of-week session would spend most of itself benching: it trains with the winner instead,
@@ -650,6 +689,10 @@ def main() -> int:
     rows = []
     try:
         check_embcols(a.dry_run)
+        try:
+            check_hq_dd(a.dry_run)
+        except Exception as e:  # noqa: BLE001
+            note(f"HQ filter check error: {type(e).__name__}: {e}")
     except Exception as e:  # noqa: BLE001
         note(f"emb-shard cols test check failed: {str(e)[:200]}")
     try:
