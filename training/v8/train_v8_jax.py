@@ -70,6 +70,8 @@ def build_args(argv=None):
     ap.add_argument("--hq-prefixes", default="finemath4_,fwedu4_,cosmo2_", help="source-name prefixes of the high-quality data")
     ap.add_argument("--mix-json", default="")
     ap.add_argument("--save-every-min", type=float, default=45)
+    ap.add_argument("--avg-last", type=int, default=0, help="as train_v8_tpu.py: avg.pt = mean weights of the last N "
+                    "saves (host copies), plus final-vs-avg eval if it fits inside --time-budget-h (0 = off)")
     ap.add_argument("--max-steps", type=int, default=10**9)
     ap.add_argument("--decay-steps", type=int, default=0)
     ap.add_argument("--decay-start", type=int, default=-1)
@@ -345,6 +347,31 @@ def main(argv=None) -> int:
 
     # ---- checkpoints: the torch trainer's format, written in the background
     writer = {"thread": None, "out_t": time.time()}
+    snaps: list = []                                   # (step, CPU weights) of the last --avg-last saves
+    eval_s = [0.0]
+
+    def average_tail():
+        """avg.pt (bf16) = mean of the last --avg-last saved weights; final vs averaged eval if it fits the budget"""
+        nonlocal params
+        ta = time.time()
+        steps_ = [st for st, _ in snaps]
+        avg = {n: sum(sd[n].float() for _, sd in snaps) / len(snaps) for n in snaps[-1][1]}
+        torch.save({"model": {n: t_.to(torch.bfloat16) for n, t_ in avg.items()}, "avg_of_steps": steps_,
+                    "config": cfg.to_dict(), "tokenizer_vocab": tok.vocab_size, "trainer": "train_v8_jax"}, out / "avg.pt")
+        probe = next(iter(avg))
+        log({"event": "avg_saved", "steps": steps_, "sec": round(time.time() - ta, 1), "probe": probe,
+             "probe_sums": [float(sd[probe].double().sum()) for _, sd in snaps], "probe_avg_sum": float(avg[probe].double().sum())})
+        left = a.time_budget_h * 3600 - (time.time() - t0)
+        if not eval_s[0] or left < 2.5 * eval_s[0] + 120:
+            log({"event": "avg_eval_skipped", "left_s": round(left), "eval_s": round(eval_s[0])})
+            return
+        ev_last = evaluate()
+        params = put(J.from_torch_state(avg, jcfg))       # the run is over: the device weights may be replaced
+        ev_avg = evaluate()
+        log({"event": "avg_eval", "steps": steps_,
+             "final": {k: round(v[0], 4) for k, v in ev_last.items()}, "avg": {k: round(v[0], 4) for k, v in ev_avg.items()},
+             "final_mean": round(float(np.mean([v[0] for v in ev_last.values()])), 4),
+             "avg_mean": round(float(np.mean([v[0] for v in ev_avg.values()])), 4)})
 
     def ckpt_state():
         mark("saving: device -> host")
@@ -412,6 +439,11 @@ def main(argv=None) -> int:
         wait_writer("before a new save")
         ts = time.time()
         state = ckpt_state()
+        if a.avg_last:                                   # host tensors the writer only reads
+            if snaps and snaps[-1][0] == step:           # final save right after a periodic one: same weights
+                snaps.pop()
+            snaps.append((step, state["model"]))
+            del snaps[:-a.avg_last]
         gather_s = time.time() - ts
         size = sum(t_.numel() * t_.element_size() for t_ in state["model"].values()) + \
             sum(t_.numel() * t_.element_size() for d_ in state["moments"].values() for t_ in d_.values())
@@ -549,7 +581,9 @@ def main(argv=None) -> int:
                 t_save = t_last = time.time()
                 steps_since = 0
             if step % a.eval_every == 0 and not a.bench_steps:
+                te = time.time()
                 ev = evaluate()
+                eval_s[0] = time.time() - te
                 m16 = float(np.mean([v[0] for v in ev.values()]))
                 m2 = float(np.mean([v[2] for v in ev.values()]))
                 best16, best2 = min(best16, m16), min(best2, m2)
@@ -594,6 +628,12 @@ def main(argv=None) -> int:
         log({"event": "bench", "ok": False, "msg": f"stopped at step {step} before the timed steps finished"})
         return 1
     save(block=True)
+    if a.avg_last and len(snaps) >= 2:
+        try:
+            average_tail()
+        except Exception as e:  # noqa: BLE001  (latest.pt is already written: never fail the session here)
+            traceback.print_exc()
+            log({"event": "avg_failed", "msg": str(e)[:500]})
     log({"event": "done", "step": step, "tokens_seen": tokens_seen, "best": best2, "best16": best16,
          "hours": round((time.time() - t0) / 3600, 2)})
     return 0

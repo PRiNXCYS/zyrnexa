@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CODE = ["training/v8/train_v8_tpu.py", "training/v8/train_v8.py", "model/v8/model_v8.py", "tokenizer/v8/tokenizer_v8.py",
         "training/v8/fast_v8.py", "tools/v8_gate.py", "tools/build_kaggle_v8_tpu_runner.py",
-        "training/v8/cputest_v8_fast.py", "training/v8/cputest_v8_mix.py"]
+        "training/v8/cputest_v8_fast.py", "training/v8/cputest_v8_mix.py", "training/v8/cputest_v8_avg.py"]
 FAKE = ROOT / "work" / "v8_tpu_test" / "input"
 FAKE_DIRS = ["notebooks/princeajcuyos/zyrnexa-v8-prep-fakeA", "notebooks/princeajcuyos/zyrnexa-v8-prep-fakeB"]
 TOK_KERNEL = "zyrnexa-v8-tok-128g"      # attached: Kaggle caps a notebook's source at 1 MB
@@ -51,7 +51,7 @@ if PIP_EXTRA:  # e.g. jax for torch_xla's scan backward under SPMD (the TPU imag
 subprocess.run([sys.executable, "-c", "import torch, torch_xla; print('torch', torch.__version__, 'torch_xla', torch_xla.__version__)"])
 rc = subprocess.run([sys.executable, "-u", "/tmp/zx/__TEST__", "--root", "/tmp/zx",
                      "--input", "/tmp/zxin", "--work", "/kaggle/working/t"]).returncode
-for big in ("out_prep", "out_local1", "out_local2", "out_nan", "rw/checkpoints"):   # keep the output small
+for big in ("out_prep", "out_local1", "out_local2", "out_nan", "rw/checkpoints", "out_plain", "out_avg"):   # keep the output small
     subprocess.run(f"find /kaggle/working/t/{big} -name '*.pt' -delete", shell=True)
 subprocess.run("rm -rf /kaggle/working/t/cache_g /kaggle/working/t/cache_b /kaggle/working/t/tmp_* /kaggle/working/t/rt", shell=True)
 print("TEST BENCH EXIT", rc, flush=True)

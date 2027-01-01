@@ -402,6 +402,9 @@ def main() -> int:
     ap.add_argument("--mix-json", default="", help="per-topic sampling multipliers from selfimprove/steer.py "
                     '({"multipliers": {topic: m}}); empty = the manifests\' mix, unchanged. Validation is never reweighted')
     ap.add_argument("--save-every-min", type=float, default=45)
+    ap.add_argument("--avg-last", type=int, default=0, help="also write avg.pt = mean weights of the last N saves of this "
+                    "session (host RAM copies, no extra gather) and, if time allows inside the budget, log its eval next "
+                    "to the final weights' eval. Training state and latest.pt are untouched (0 = off)")
     ap.add_argument("--max-steps", type=int, default=10**9)
     ap.add_argument("--decay-steps", type=int, default=0, help="cool-down: lr falls to 0 over this many steps from "
                     "where the session resumes, then the run ends (0 = off, constant lr)")
@@ -707,6 +710,8 @@ def main() -> int:
                 "tokenizer_vocab": tok.vocab_size,
                 "trainer": "train_v8_tpu"}
 
+    snaps: list = []                                   # (step, CPU weights) of the last --avg-last saves
+    eval_s = [0.0]                                     # duration of the last eval (avg-eval time check)
     writer = {"thread": None, "out_t": time.time()}   # out_t: last save sent to --out (--save-local timer)
 
     def _write(state, size, tag, step_, ts, gather_s, to_out=True):
@@ -782,6 +787,11 @@ def main() -> int:
         ts = time.time()
         mark("saving")
         state = ckpt_state()
+        if a.avg_last:                                   # same host tensors the writer reads; never modified
+            if snaps and snaps[-1][0] == step:           # the final save right after a periodic one: same weights
+                snaps.pop()
+            snaps.append((step, state["model"]))
+            del snaps[:-a.avg_last]
         gather_s = time.time() - ts
         size = sum(t.numel() * t.element_size() for t in state["model"].values()) +             sum(t.numel() * t.element_size() for d in state["moments"].values() for t in d.values())
         to_out = final or not a.save_local or time.time() - writer["out_t"] > a.out_every_min * 60
@@ -795,6 +805,40 @@ def main() -> int:
         if block:
             wait_writer("blocking save")
         return out / f"{tag}.pt" if to_out else Path(a.tmp_dir) / f"{tag}.pt"
+
+    def average_tail():
+        """avg.pt (bf16 weights) = mean of the last --avg-last saved weights; then, only if it fits inside
+        --time-budget-h, evaluate final and averaged weights on the same validation sets and log both."""
+        ta = time.time()
+        steps_ = [st for st, _ in snaps]
+        avg = {n: sum(sd[n].float() for _, sd in snaps) / len(snaps) for n in snaps[-1][1]}
+        torch.save({"model": {n: t.to(torch.bfloat16) for n, t in avg.items()}, "avg_of_steps": steps_,
+                    "config": cfg.to_dict(), "tokenizer_vocab": tok.vocab_size, "trainer": "train_v8_tpu"},
+                   out / "avg.pt")
+        probe = next(iter(avg))                            # cheap arithmetic check: sums are linear
+        log({"event": "avg_saved", "steps": steps_, "sec": round(time.time() - ta, 1), "probe": probe,
+             "probe_sums": [float(sd[probe].double().sum()) for _, sd in snaps], "probe_avg_sum": float(avg[probe].double().sum())})
+        left = a.time_budget_h * 3600 - (time.time() - t0)
+        if not eval_s[0] or left < 2.5 * eval_s[0] + 120:
+            log({"event": "avg_eval_skipped", "left_s": round(left), "eval_s": round(eval_s[0])})
+            return
+        ev_last = evaluate()
+        for mn, mod in model.named_modules():          # the run is over: swap in the averaged weights the way
+            for name, p in list(mod._parameters.items()):  # move_sharded placed the trained ones
+                if p is None:
+                    continue
+                ps = sh.spec(p)
+                q = torch.nn.Parameter(avg[f"{mn}.{name}" if mn else name].to(dev), requires_grad=p.requires_grad)
+                if p is sh.emb_param:
+                    sh.emb_param = q
+                sh.shard(q, ps)
+                mod._parameters[name] = q
+        xm.mark_step()
+        ev_avg = evaluate()
+        log({"event": "avg_eval", "steps": steps_,
+             "final": {k: round(v[0], 4) for k, v in ev_last.items()}, "avg": {k: round(v[0], 4) for k, v in ev_avg.items()},
+             "final_mean": round(float(np.mean([v[0] for v in ev_last.values()])), 4),
+             "avg_mean": round(float(np.mean([v[0] for v in ev_avg.values()])), 4)})
 
     def promote_local(why: str):
         """--save-local exits that do not save (NaN): move the newest local checkpoint to --out if it is newer."""
@@ -923,7 +967,9 @@ def main() -> int:
                 t_save = t_last = time.time()
                 steps_since = 0
             if step % a.eval_every == 0 and not a.bench_steps:
+                te = time.time()
                 ev = evaluate()
+                eval_s[0] = time.time() - te
                 m16 = float(np.mean([v[0] for v in ev.values()]))
                 m2 = float(np.mean([v[2] for v in ev.values()]))
                 best16, best2 = min(best16, m16), min(best2, m2)
@@ -968,6 +1014,12 @@ def main() -> int:
         log({"event": "bench", "ok": False, "msg": f"stopped at step {step} before the timed steps finished"})
         return 1
     save(block=True)
+    if a.avg_last and len(snaps) >= 2:
+        try:
+            average_tail()
+        except Exception as e:  # noqa: BLE001  (latest.pt is already written: never fail the session here)
+            traceback.print_exc()
+            log({"event": "avg_failed", "msg": str(e)[:500]})
     log({"event": "done", "step": step, "tokens_seen": tokens_seen, "best": best2, "best16": best16, "hours": round((time.time() - t0) / 3600, 2)})
     return 0
 

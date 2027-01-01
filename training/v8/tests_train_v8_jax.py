@@ -204,6 +204,33 @@ def main() -> int:
           r.returncode == 0 and any(e.get("event") == "attn_fallback" for e in evf) and bfd.get("attn") == "xla (splash failed)" and same,
           f"exit {r.returncode} attn {bfd.get('attn')} same {same}" + ("" if r.returncode == 0 else "\n" + (r.stdout + r.stderr)[-2500:]))
 
+    # 6) --avg-last: training untouched (same steps, same latest.pt), avg.pt = mean of the last 3 saves, avg eval logged
+    outs = {}
+    for name, extra in (("avg_off", []), ("avg_on", ["--avg-last", "3"])):
+        od = work / name
+        rc, txt = run(common + ["--out", str(od), "--tmp-dir", str(work / f"tmp_{name}"), "--resume", str(ck0), "--max-steps", "70",
+                                "--eval-every", "10", "--log-every", "1", "--selfcheck-step", "0", "--save-every-min", "0.02"] + extra)
+        outs[name] = (rc, events(od / "train_log.jsonl") if (od / "train_log.jsonl").exists() else [], od, txt)
+    (ra, ea, oa, ta), (rb, eb, ob, tb) = outs["avg_off"], outs["avg_on"]
+    sa = [(e["step"], e.get("ce"), e.get("gnorm")) for e in ea if "event" not in e]
+    sb = [(e["step"], e.get("ce"), e.get("gnorm")) for e in eb if "event" not in e]
+    check("avg: both runs exit 0, identical step logs", ra == 0 and rb == 0 and sa == sb and len(sa) >= 20,
+          f"exit {ra}/{rb}, {len(sa)} vs {len(sb)} steps" + ("" if rb == 0 else "\n" + tb[-2500:]))
+    try:
+        ma = torch.load(oa / "latest.pt", map_location="cpu", weights_only=True)["model"]
+        mb = torch.load(ob / "latest.pt", map_location="cpu", weights_only=True)["model"]
+        same = all(torch.equal(ma[k], mb[k]) for k in ma)
+    except Exception:  # noqa: BLE001
+        same = False
+    check("avg: latest.pt identical with and without averaging", same)
+    sv = [e for e in eb if e.get("event") == "avg_saved"]
+    ok = bool(sv) and len(sv[-1]["steps"]) == 3 and len(set(sv[-1]["steps"])) == 3 and \
+        abs(sum(sv[-1]["probe_sums"]) / 3 - sv[-1]["probe_avg_sum"]) <= 1e-5 * abs(sv[-1]["probe_avg_sum"]) + 1e-6
+    check("avg: avg.pt = mean of 3 different saves", ok and (ob / "avg.pt").exists() and not (oa / "avg.pt").exists(),
+          json.dumps(sv[-1])[:200] if sv else "no avg_saved")
+    ae = [e for e in eb if e.get("event") == "avg_eval"]
+    check("avg: final vs averaged eval logged", bool(ae) and np.isfinite(ae[-1]["avg_mean"]), json.dumps(ae[-1])[:200] if ae else "none")
+
     bad = [n for n, ok in RESULTS if not ok]
     print(f"\n{len(RESULTS) - len(bad)}/{len(RESULTS)} passed in {time.time() - t0:.0f}s" + (f"; FAILED: {bad}" if bad else ""))
     if not bad:
