@@ -196,6 +196,7 @@ JAX_TRIAL = ROOT / "kaggle" / "JAX_TRIAL_DONE"             # the JAX trainer tri
 # (2027-01-02) --emb-bwd rep|chunk: hand-laid tok_emb scatter for the batch-64 path whose embedding gradient was 1.56-2.35x
 # off on TPU (s10-s12). CPU_OK = unit test + CPU-XLA SPMD exactness (kernel zyrnexa-v8-embgrad-cpu, trainer code);
 # the TPU test (training/v8/embgrad_test_v8.py) runs once at the start of the next speed trial, then the gate decides.
+V8_HOLD_FILE = ROOT / "kaggle" / "V8_HOLD"   # a module constant so a dry build can look past it in-process
 EMBBWD_OK = ROOT / "kaggle" / "EMBBWD_CPU_OK"
 EMBGRAD_DONE = ROOT / "kaggle" / "EMBGRAD_TPU_DONE"
 JAX_RUNGS = ROOT / "kaggle" / "JAX_RUNGS.json"             # optional: that trial's JAX rung list (else jax_trial_rungs')
@@ -553,7 +554,7 @@ def push_next(n: int, info: dict, dry: bool) -> str:
         if not list(chk.glob("*.log")):
             return (f"s{nxt} not pushed: s{n}'s current Kaggle output (what s{nxt} would get as input) is empty - its newest "
                     f"version is not the run (v{V8_VERSION[n]} is): fix the input by hand")
-    hold = ROOT / "kaggle" / "V8_HOLD"   # manual hold: line 1 = local end time "YYYY-MM-DD HH:MM", then why
+    hold = V8_HOLD_FILE   # manual hold: line 1 = local end time "YYYY-MM-DD HH:MM", then why
     if hold.exists():
         try:
             hl = hold.read_text(encoding="utf-8").splitlines()

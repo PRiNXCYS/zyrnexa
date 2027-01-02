@@ -4,7 +4,9 @@ V8 speed paths on CPU XLA (8 virtual devices), end to end:
      plus two controls: the same setting twice must match exactly, and a run on DIFFERENT data must FAIL the gate;
   2. bench mode + the persistent compile cache;
   3. --save-local: selfcheck on the local file, final save to --out, resume picks the newest, NaN exit promotes;
-  4. a full dry run of the speed-phase runner (tools/build_kaggle_v8_tpu_runner.py --speed), one rung forced to OOM.
+  4. a full dry run of the speed-phase runner (tools/build_kaggle_v8_tpu_runner.py --speed), one rung forced to OOM;
+  5. (2027-01-02) the runner with a JAX setting ranked first: embedding-gradient tests (torch + JAX), the gate with
+     their evidence, then training with the JAX trainer to the end (jax 0.6.2 on 8 virtual CPU devices).
 
   python training/v8/cputest_v8_fast.py --root <code root> --input <input tree with data parts + tokenizer> --work <dir>
 
@@ -29,6 +31,7 @@ def main() -> int:
     ap.add_argument("--input", required=True)
     ap.add_argument("--work", required=True)
     ap.add_argument("--skip-runner", action="store_true")
+    ap.add_argument("--skip-jax-runner", action="store_true")
     a = ap.parse_args()
     R, I, W = a.root, a.input, a.work
     TR, GATE = f"{R}/training/v8/train_v8_tpu.py", f"{R}/tools/v8_gate.py"
@@ -104,6 +107,11 @@ def main() -> int:
         "scan_save": ["--batch", "8", "--grad-accum", "2", "--ctx", "16", "--scan-layers", "save"],
         "scan_fast": ["--batch", "16", "--grad-accum", "1", "--draw", "8", "--loss", "fused", "--loss-chunk", "16",
                       "--ctx", "16", "--scan-layers", "mincut", "--prefetch", "4", "--fuse-opt"],
+        # (2027-01-02) the hand-laid embedding backward, in the whole trainer (b64ec_rep / b64ec_chunk in s13)
+        "embrep": ["--batch", "16", "--grad-accum", "1", "--draw", "8", "--loss", "fused", "--emb-shard", "cols",
+                   "--emb-bwd", "rep", "--prefetch", "4", "--fuse-opt"],
+        "embchunk": ["--batch", "16", "--grad-accum", "1", "--draw", "8", "--loss", "fused", "--emb-shard", "cols",
+                     "--emb-bwd", "chunk", "--emb-rows", "4", "--prefetch", "4", "--fuse-opt"],
         "otherdata": ["--batch", "16", "--grad-accum", "1", "--val-windows", "16"],   # NEGATIVE control: one draw of 16
                                                                   # = different batches (val windows: separate data)
     }
@@ -117,7 +125,8 @@ def main() -> int:
     b, b2 = (json.load(open(f"{W}/g_{n}.json")) if os.path.exists(f"{W}/g_{n}.json") else {} for n in ("base", "base2"))
     check("same setting twice is bit-identical", b.get("steps") and b.get("steps") == b2.get("steps")
           and b.get("grad_sq") == b2.get("grad_sq"))
-    for n in ("host", "fused", "groups", "remat1", "fast", "embcols", "scan_mincut", "scan_save", "scan_fast"):
+    for n in ("host", "fused", "groups", "remat1", "fast", "embcols", "embrep", "embchunk", "scan_mincut", "scan_save",
+              "scan_fast"):
         g = summary["gates"].get(n, {})
         check(f"gate passes {n}", g.get("pass"), str({k: g.get(k) for k in ("step1_ce_rel", "step1_gnorm_rel",
                                                                              "tensor_worst_rel", "traj_max")}))
@@ -207,6 +216,67 @@ def main() -> int:
             import torch  # noqa: PLC0415
             step = int(torch.load(own, map_location="cpu", weights_only=True, mmap=True).get("step", -1))
         check("runner: trained to the end and saved to the output", rc == 0 and step == 60, f"exit {rc}, step {step}")
+        if rc != 0:
+            print(log[-6000:], flush=True)
+
+    # ---- 5. the runner with a JAX setting gated first (2027-01-02): what s13 does with the 80k setting
+    if not a.skip_jax_runner:
+        prevdir = f"{I}/notebooks/x/zyrnexa-v8-train-tpu-s9/checkpoints/v8"
+        os.makedirs(prevdir, exist_ok=True)
+        shutil.copy(ck, f"{prevdir}/latest.pt")
+        rj = f"{W}/rungs_jax.json"
+        json.dump([["base", {"flags": ["--batch", "16", "--grad-accum", "4"]}],
+                   ["jax_t", {"flags": ["--jax", "--batch", "16", "--grad-accum", "4", "--draw", "16", "--attn", "xla",
+                                        "--remat", "dots", "--loss-chunk", "16"], "family": "jax"}],
+                   ["embrep", {"flags": ["--batch", "64", "--grad-accum", "1", "--draw", "16", "--loss", "fused",
+                                         "--emb-shard", "cols", "--emb-bwd", "rep", "--fuse-opt"], "family": "embbwd_rep"}]],
+                  open(rj, "w"))
+        subprocess.run([sys.executable, f"{R}/tools/build_kaggle_v8_tpu_runner.py", "--session", "98", "--prev", "x/y",
+                        "--speed", "--no-flash", "--save-local", "--bench-steps", "4", "--gate-steps", "5",
+                        "--bench-min", "600", "--run-min", "120", "--total-h", "6", "--kernel-dir", f"{W}/runner_jax",
+                        "--rungs-json", rj, "--gate-tries", "2", "--embgrad-min", "30",
+                        "--extra", "--preset tiny --ctx 64 --eval-every 5 --val-windows 16 --save-every-min 0.5 "
+                        "--warmup 5 --log-every 1 --max-steps 60"], check=True)
+        renv = dict(env, ZX_INPUT=I, ZX_WORK=f"{W}/rwj", ZX_TMP=f"{W}/rtj", ZX_EXPECT_PARTS="2", ZX_TEST_JAX_CPU="1",
+                    ZX_TEST_RANK_FIRST="jax_t,embrep", ZX_TEST_EMBGRAD_ARGS="--preset tiny --vocab 4096 --ctx 64 --skip 0")
+        os.makedirs(f"{W}/rtj", exist_ok=True)
+        t = time.time()
+        with open(f"{W}/runner_jax.log", "w") as f:
+            rc = subprocess.run([sys.executable, "-W", "ignore", f"{W}/runner_jax/run_v8_tpu.py"], env=renv, stdout=f,
+                                stderr=subprocess.STDOUT, cwd=W).returncode
+        log = open(f"{W}/runner_jax.log", errors="replace").read()
+        keys = [ln for ln in log.splitlines() if ln.startswith(("SPEED", "GATE", "TRAIN", "speed phase", "EMBGRAD", "JAX",
+                                                                 "EXACT", "trainer exit", "Training exit", "  tok_emb"))]
+        print(f"=== runner (JAX): exit {rc} in {time.time() - t:.0f}s", *keys, sep="\n   ", flush=True)
+        summary["runner_jax"] = {"rc": rc, "lines": keys}
+        sp = f"{W}/rwj/speed"
+        eg = json.load(open(f"{sp}/embgrad.json")) if os.path.exists(f"{sp}/embgrad.json") else {}
+        egj = json.load(open(f"{sp}/embgrad_jax.json")) if os.path.exists(f"{sp}/embgrad_jax.json") else {}
+        ex, exj = eg.get("exact", {}), egj.get("exact", {})
+        check("runner (JAX): torch embedding test ran, reference + fix exact",
+              bool(ex) and all({"ref_rows_b16x4", "fixA_cols_b64_rep"} <= set(v) for v in ex.values()), str(ex))
+        check("runner (JAX): JAX embedding test ran, its lookup exact",
+              bool(exj) and all("jax_cols_m16" in v for v in exj.values()), str(exj))
+        check("runner (JAX): the gate got both evidence files for the JAX setting",
+              "GATE jax_t: embedding evidence jax_cols_m16 from 2 file(s)" in log)
+        check("runner (JAX): the JAX setting passed the gate and was chosen", "GATE PASS -> training with 'jax_t'" in log)
+        ch = json.load(open(f"{sp}/chosen.json")) if os.path.exists(f"{sp}/chosen.json") else {}
+        check("runner (JAX): chosen.json names it", ch.get("name") == "jax_t", str(ch))
+        own = f"{W}/rwj/checkpoints/v8/latest.pt"
+        st = {}
+        if os.path.exists(own):
+            import torch  # noqa: PLC0415
+            st = torch.load(own, map_location="cpu", weights_only=True, mmap=True)
+        check("runner (JAX): trained to the end with the JAX trainer and saved",
+              rc == 0 and st.get("step") == 60 and st.get("trainer") == "train_v8_jax",
+              f"exit {rc}, step {st.get('step')}, trainer {st.get('trainer')}")
+        if st:
+            sys.path.insert(0, f"{R}/model/v8")
+            from model_v8 import ZyrnexaConfigV8, ZyrnexaModelV8  # noqa: PLC0415
+            m = ZyrnexaModelV8(ZyrnexaConfigV8(**st["config"]))
+            r_ = m.load_state_dict(st["model"], strict=True)
+            check("runner (JAX): its checkpoint loads into the torch model (strict)",
+                  not r_.missing_keys and not r_.unexpected_keys)
         if rc != 0:
             print(log[-6000:], flush=True)
 

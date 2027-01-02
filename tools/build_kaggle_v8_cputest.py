@@ -17,7 +17,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CODE = ["training/v8/train_v8_tpu.py", "training/v8/train_v8.py", "model/v8/model_v8.py", "tokenizer/v8/tokenizer_v8.py",
         "training/v8/fast_v8.py", "tools/v8_gate.py", "tools/build_kaggle_v8_tpu_runner.py",
-        "training/v8/cputest_v8_fast.py", "training/v8/cputest_v8_mix.py", "training/v8/cputest_v8_avg.py"]
+        "training/v8/cputest_v8_fast.py", "training/v8/cputest_v8_mix.py", "training/v8/cputest_v8_avg.py",
+        # the runner's FILES (it is built inside the test from these) + the embedding-gradient tests
+        "training/v8/jax_v8.py", "training/v8/bench_v8_jax.py", "training/v8/train_v8_jax.py",
+        "training/v8/embgrad_test_v8.py", "training/v8/embgrad_test_jax.py"]
 FAKE = ROOT / "work" / "v8_tpu_test" / "input"
 FAKE_DIRS = ["notebooks/princeajcuyos/zyrnexa-v8-prep-fakeA", "notebooks/princeajcuyos/zyrnexa-v8-prep-fakeB"]
 TOK_KERNEL = "zyrnexa-v8-tok-128g"      # attached: Kaggle caps a notebook's source at 1 MB

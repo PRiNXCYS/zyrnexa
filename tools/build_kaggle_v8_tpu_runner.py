@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ["training/v8/train_v8_tpu.py", "training/v8/train_v8.py", "model/v8/model_v8.py", "tokenizer/v8/tokenizer_v8.py",
          "training/v8/fast_v8.py", "tools/v8_gate.py", "training/v8/jax_v8.py", "training/v8/bench_v8_jax.py",
-         "training/v8/train_v8_jax.py", "training/v8/embgrad_test_v8.py"]
+         "training/v8/train_v8_jax.py", "training/v8/embgrad_test_v8.py", "training/v8/embgrad_test_jax.py"]
 PARTS = ["v6", "v7p1a", "v7p1b", "v7p23", "v8web-a", "v8web-b", "v8scimath", "v8code", "v8misc"]
 HOST = ["--prefetch", "8", "--fuse-opt"]            # host-side only: same graphs, same maths
 
@@ -271,6 +271,14 @@ def jax_env():
     """JAX for the JAX speed bench (2026-12-30): jax[tpu] JAX_VERSION (the release torch_xla 2.8 pairs with: libtpu
     0.0.17) in a private dir PREPENDED to PYTHONPATH (the image's newer jax cannot run Pallas kernels on this libtpu:
     s10's flash bench failed so); if that cannot see the TPU, the image's own jax. Returns (env or None, note)."""
+    if os.environ.get("ZX_TEST_JAX_CPU"):   # CPU rehearsal only: the same private install, on 8 virtual CPU devices
+        jdir = os.path.join(TMP, "jax_cpu_" + JAX_VERSION.replace(".", ""))
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--target", jdir, f"jax=={JAX_VERSION}",
+                            f"jaxlib=={JAX_VERSION}"], capture_output=True, text=True)
+        print(f"JAX (CPU test): pip exit {r.returncode} {r.stderr[-300:]}", flush=True)
+        e = dict(env, PYTHONPATH=jdir + os.pathsep + env.get("PYTHONPATH", ""), JAX_PLATFORMS="cpu",
+                 XLA_FLAGS="--xla_force_host_platform_device_count=8")
+        return (e, f"CPU test jax {JAX_VERSION}") if r.returncode == 0 else (None, "CPU test: pip failed")
     jdir = os.path.join(TMP, "jax_" + JAX_VERSION.replace(".", ""))
     probe = ("import jax; d = jax.devices(); "
              "print('JAXPROBE', jax.__version__, len(d), d[0].platform, d[0].device_kind, flush=True)")
@@ -329,12 +337,48 @@ def embgrad_test():
     t = time.time()
     try:
         cmd = [sys.executable, "-u", os.path.join(CODE, "training/v8/embgrad_test_v8.py"),
-               "--out", os.path.join(SPD, "embgrad.json"), "--data", INPUT]
+               "--out", os.path.join(SPD, "embgrad.json"), "--data", INPUT] + os.environ.get("ZX_TEST_EMBGRAD_ARGS", "").split()
         print("RUN:", " ".join(cmd), flush=True)
         subprocess.run(cmd, env=env, timeout=eg["min"] * 60)
     except Exception as ex:  # noqa: BLE001
         print(f"EMBGRAD: failed ({ex!r}); the speed phase goes on", flush=True)
+    if any("--jax" in sp_["flags"] for _, sp_ in SPEED["rungs"]):   # the JAX trainer's own lookup, same ids + G
+        try:
+            e = get_jax_env()
+            left = eg.get("jax_min", 15) * 60   # its own budget: the torch test above cannot use it up
+            if e is not None:
+                cmd = [sys.executable, "-u", os.path.join(CODE, "training/v8/embgrad_test_jax.py"),
+                       "--out", os.path.join(SPD, "embgrad_jax.json"), "--data", INPUT] + \
+                    os.environ.get("ZX_TEST_EMBGRAD_ARGS", "").split()
+                print("RUN:", " ".join(cmd), flush=True)
+                subprocess.run(cmd, env=e, timeout=left)
+            else:
+                print("EMBGRAD JAX: skipped (no JAX env in this session)", flush=True)
+        except Exception as ex:  # noqa: BLE001
+            print(f"EMBGRAD JAX: failed ({ex!r}); the speed phase goes on", flush=True)
     print(f"EMBGRAD: done in {(time.time() - t) / 60:.1f} min", flush=True)
+
+
+def emb_variant(flags):
+    """the embedding-gradient test's name for this setting's lookup path (None = not tested: no exact-sum evidence).
+    The test runs 64 sequences per optimizer step (= 65,536 tokens at ctx 1024), like every V8 setting."""
+    def val(k, d):
+        return flags[flags.index(k) + 1] if k in flags else d
+    b, acc = int(val("--batch", "16")), int(val("--grad-accum", "4"))
+    if b * acc != 64:
+        return None
+    if "--jax" in flags:
+        return f"jax_cols_m{b}"
+    eb, es, er = val("--emb-bwd", "auto"), val("--emb-shard", "rows"), int(val("--emb-rows", "0"))
+    if b == 64 and eb == "rep":
+        return f"fixA_{es}_b64_rep"
+    if b == 64 and eb == "chunk":
+        return f"fixB_{es}_b64_chunk"
+    if b == 64 and eb == "auto":
+        return "b64_cols" if es == "cols" else ("b64_rows16" if er == 16 else "b64_rows_one" if er == 0 else None)
+    if b == 16 and eb == "auto" and es == "rows" and er == 0:
+        return "host_rows_b16x4_fuseopt" if "--fuse-opt" in flags else "ref_rows_b16x4"
+    return None
 
 
 def speed_phase():
@@ -383,6 +427,10 @@ def speed_phase():
               f"{r.get('host_s_per_step')}/{r.get('device_s_per_step')} rc={rc}", flush=True)
         if r.get("ok") and name != "base" and (best is None or r["tok_s"] > res[best]["tok_s"]):
             best = name
+    for i, n_ in enumerate(x for x in os.environ.get("ZX_TEST_RANK_FIRST", "").split(",") if x):   # CPU rehearsal only
+        if n_ in res and res[n_].get("ok"):
+            res[n_]["tok_s_measured"], res[n_]["tok_s"] = res[n_]["tok_s"], 10 ** 9 - i
+            print(f"SPEED TEST HOOK: {n_} ranked first (measured {res[n_]['tok_s_measured']} tok/s)", flush=True)
     json.dump(res, open(os.path.join(SPD, "bench_all.json"), "w"), indent=1)
     base = res.get("base", {})
     if not base.get("ok"):
@@ -432,6 +480,11 @@ def speed_phase():
             print(f"GATE {n}: run failed (exit {rc})", flush=True)
             continue
         sampled = ["--mtp-sampled"] if "--mtp-stride" in res[n]["flags"] else []
+        ev = [f for f in (os.path.join(SPD, "embgrad.json"), os.path.join(SPD, "embgrad_jax.json")) if os.path.exists(f)]
+        cv = emb_variant(res[n]["flags"])
+        if ev and cv:   # tok_emb may be judged against the exact sum if this TPU shows the reference is off
+            sampled += ["--embgrad", ",".join(ev), "--cand-emb", cv]
+        print(f"GATE {n}: embedding evidence {cv or 'none (path not tested)'} from {len(ev)} file(s)", flush=True)
         ok = subprocess.run([sys.executable, os.path.join(CODE, "tools/v8_gate.py"), gb, gc, "--report",
                              os.path.join(SPD, f"gate_{n}_report.json")] + sampled).returncode == 0
         if ok:

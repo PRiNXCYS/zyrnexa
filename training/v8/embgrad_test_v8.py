@@ -138,18 +138,18 @@ def main() -> int:
         """exactly the trainer's embedding step for this Sharded (forward() line 1 / forward_fast -> embed())"""
         return sh.embed(i_d) if sh.fast else sh.batch_spec(sh.m.tok_emb(i_d))
 
-    variants = [   # (name, Sharded, micro-batch, lookup, fuse_opt)
+    variants = [   # (name, Sharded, micro-batch, lookup, fuse_opt) - most important first (results saved after each)
         ("ref_rows_b16x4", "rows", a.micro, lookup, False),           # the s1-s11 path (gate reference)
+        ("fixA_cols_b64_rep", "cols_rep", a.batch, lookup, True),     # b64ec + --emb-bwd rep
+        ("fixB_cols_b64_chunk", "cols_chunk", a.batch, lookup, True), # b64ec + --emb-bwd chunk
+        ("b64_cols", "cols", a.batch, lookup, True),                  # s12 b64ec
         ("host_rows_b16x4_fuseopt", "rows", a.micro, lookup, True),   # 'host' (passed the gate)
         ("b64_rows_one", "rows", a.batch, lookup, True),              # s10 b64
         ("b64_rows16", "rows16", a.batch, lookup, True),              # s11 b64e
-        ("b64_cols", "cols", a.batch, lookup, True),                  # s12 b64ec
-        ("b64_cols_nofuse", "cols", a.batch, lookup, False),
-        ("cols_b16x4", "cols", a.micro, lookup, False),               # cols at the reference micro-batch
         ("fixA_rows_b64_rep", "rows_rep", a.batch, lookup, True),     # --emb-bwd rep
-        ("fixA_cols_b64_rep", "cols_rep", a.batch, lookup, True),     # b64ec + --emb-bwd rep
         ("fixB_rows_b64_chunk", "rows_chunk", a.batch, lookup, True), # --emb-bwd chunk --emb-rows 16
-        ("fixB_cols_b64_chunk", "cols_chunk", a.batch, lookup, True), # b64ec + --emb-bwd chunk
+        ("cols_b16x4", "cols", a.micro, lookup, False),               # cols at the reference micro-batch
+        ("b64_cols_nofuse", "cols", a.batch, lookup, False),
         ("fixA_rows_b16x4_rep", "rows_rep", a.micro, lookup, False),  # rep at the reference micro-batch
     ]
 
@@ -196,7 +196,8 @@ def main() -> int:
     report = {"config": {"preset": a.preset, "vocab": V, "d_model": D, "batch": a.batch, "micro": a.micro, "ctx": a.ctx,
                          "devices": n_dev, "hw": str(xm.xla_device_hw(dev)), "torch_xla": torch_xla.__version__},
               "sets": {}}
-    for sname, idx in token_sets(a, V).items():
+    ts = token_sets(a, V)
+    for sname, idx in sorted(ts.items(), key=lambda kv: kv[0] != "real"):   # real ids first
         G = torch.randn(idx.size(0), idx.size(1), D, generator=torch.Generator().manual_seed(1), dtype=torch.float32)
         truth = torch.zeros(V, D, dtype=torch.float64).index_add_(0, idx.reshape(-1), G.reshape(-1, D).double())
         cnt = torch.bincount(idx.reshape(-1), minlength=V)
@@ -219,6 +220,8 @@ def main() -> int:
             if name == "ref_rows_b16x4":
                 base = g
             rep["variants"][name] = st
+            report["sets"][sname] = rep
+            Path(a.out).write_text(json.dumps(report, indent=1), encoding="utf-8")   # after every path: a cap loses nothing
             buck = " ".join(f"{k}:{v['scale_fit']:.3f}" for k, v in st.items() if k.startswith("c") and isinstance(v, dict))
             print(f"[{sname}] {name:24s} norm_ratio {st['norm_ratio']:.4f} rel_err {st['rel_err']:.2e} "
                   f"cos {st['cos']:.6f} gate_vs_ref {st.get('gate_rel_vs_base', 0):.2e} "

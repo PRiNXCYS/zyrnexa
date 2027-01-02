@@ -46,8 +46,55 @@ def rel(a: float, b: float) -> float:
 # are the training-quality check.
 MTP_SAMPLED = {"step1_mtp_rel": 0.05, "gnorm_rel": 0.05, "tensor_rel": 0.10, "tensor_rel_norm": 0.20}
 
+# --embgrad (2027-01-02): the embedding-gradient test (training/v8/embgrad_test_v8.py + embgrad_test_jax.py) run on
+# the SAME TPU in the SAME session measures every lookup path against an exact CPU float64 sum. s10-s12: batch-64
+# paths were 1.56-2.35x off the reference ONLY on tok_emb.weight, ONLY on TPU. If that test shows the REFERENCE path is
+# the one that is off while the candidate's path is exact, matching the reference would mean matching an error: then
+# tok_emb.weight alone is judged against the exact sum instead. Every other check keeps its limit.
+EMB_TENSOR = "tok_emb.weight"
+EMB_EXACT, EMB_OFF, EMB_MEASURE = 1e-5, 1e-3, 1e-3   # candidate exact / reference off / gate measurement right
+EMB_REF = "ref_rows_b16x4"                           # the s1-s12 reference path in embgrad_test_v8.py
 
-def compare(base: dict, cand: dict, lim: dict | None = None, mtp_sampled: bool = False) -> dict:
+
+def emb_truth(files: list, cand_variant: str) -> dict:
+    """the evidence for judging tok_emb against the exact sum: {"ok": bool, "why": str, ...} (never raises)"""
+    sets: dict = {}
+    for f in files:
+        try:
+            d = json.loads(Path(f).read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001  - a missing / broken file is no evidence
+            continue
+        for sname, r in (d.get("sets") or {}).items():
+            sets.setdefault(sname, {}).update(r.get("variants") or {})
+    if not sets:
+        return {"ok": False, "why": "no embedding-gradient test results"}
+    # a token set counts only where BOTH paths were measured (the test saves after every path: a time cap can cut a
+    # set short); at least one set must hold both, and every set that does must agree
+    both = {s: vs for s, vs in sets.items() if "rel_err" in (vs.get(EMB_REF) or {}) and "rel_err" in (vs.get(cand_variant) or {})}
+    ev = {"sets": sorted(both), "sets_in_files": sorted(sets)}
+    if not both:
+        return {**ev, "ok": False, "why": f"no token set has both the reference and {cand_variant!r} measured"}
+    ref_off, pred = False, None
+    for sname, vs in both.items():
+        ref, cand = vs[EMB_REF], vs[cand_variant]
+        if cand["rel_err"] > EMB_EXACT:
+            return {**ev, "ok": False, "why": f"candidate path not exact on {sname}: rel_err {cand['rel_err']:.2e}"}
+        if abs(cand.get("device_vs_gathered", 0.0) - 1.0) > EMB_MEASURE:
+            return {**ev, "ok": False, "why": f"candidate gradient size misread on device ({sname})"}
+        off = ref["rel_err"] > EMB_OFF or abs(ref.get("device_vs_gathered", 1.0) - 1.0) > EMB_MEASURE
+        ref_off = ref_off or off
+        if off and ref.get("device_norm_ratio"):
+            # what the gate should see: candidate size / reference size, both as read on the device
+            p_ = cand.get("device_norm_ratio", 1.0) / ref["device_norm_ratio"]
+            pred = p_ if pred is None or sname == "real" else pred
+        ev[sname] = {"ref_rel_err": ref["rel_err"], "cand_rel_err": cand["rel_err"],
+                     "ref_size_vs_exact": ref.get("device_norm_ratio"), "cand_size_vs_exact": cand.get("device_norm_ratio")}
+    if not ref_off:
+        return {**ev, "ok": False, "why": "the reference path is exact on this TPU: the gap is the candidate's"}
+    return {**ev, "ok": True, "pred_ratio": pred, "why": "reference path off, candidate path exact (same TPU, same session)"}
+
+
+def compare(base: dict, cand: dict, lim: dict | None = None, mtp_sampled: bool = False, emb: dict | None = None) -> dict:
     lim = {**LIMITS, **(MTP_SAMPLED if mtp_sampled else {}), **(lim or {})}
     fails: list[str] = []
     rep: dict = {"limits": lim, "base": base.get("config"), "cand": cand.get("config")}
@@ -91,6 +138,13 @@ def compare(base: dict, cand: dict, lim: dict | None = None, mtp_sampled: bool =
                 continue
             checked += 1
             r = rel(gc, gb)
+            if n == EMB_TENSOR and emb is not None and r > lim["tensor_rel"]:
+                obs = gc / max(gb, 1e-30)
+                pr = emb.get("pred_ratio")
+                same_way = emb.get("ok") and pr is not None and (obs - 1.0) * (pr - 1.0) > 0
+                rep["emb_truth"] = {**emb, "observed_ratio": obs, "same_direction": bool(same_way)}
+                if same_way:
+                    continue   # judged against the exact sum (emb_truth): the reference is what is off
             if is_norm(n):
                 if r > nworst:
                     nworst, nworst_name = r, n
@@ -118,19 +172,26 @@ def main() -> int:
     ap.add_argument("cand")
     ap.add_argument("--report", default="")
     ap.add_argument("--mtp-sampled", action="store_true", help="candidate uses --mtp-stride > 1 (see MTP_SAMPLED)")
+    ap.add_argument("--embgrad", default="", help="comma list of embedding-gradient test results (see emb_truth)")
+    ap.add_argument("--cand-emb", default="", help="the candidate's lookup path name in those results")
     a = ap.parse_args()
     try:
         base, cand = (json.loads(Path(p).read_text(encoding="utf-8")) for p in (a.base, a.cand))
     except Exception as e:  # noqa: BLE001
         print(f"GATE: cannot read the dumps: {e}")
         return 2
-    rep = compare(base, cand, mtp_sampled=a.mtp_sampled)
+    emb = emb_truth([f for f in a.embgrad.split(",") if f], a.cand_emb) if a.embgrad and a.cand_emb else None
+    rep = compare(base, cand, mtp_sampled=a.mtp_sampled, emb=emb)
     if a.report:
         Path(a.report).write_text(json.dumps(rep, indent=1), encoding="utf-8")
     keys = [k for k in rep if k.startswith(("step1_", "tensor_", "traj_"))]
     print("GATE", "PASS" if rep["pass"] else "FAIL", {k: (f"{rep[k]:.2e}" if isinstance(rep[k], float) else rep[k]) for k in keys})
     for f in rep["fails"]:
         print("  -", f)
+    if "emb_truth" in rep:
+        e = rep["emb_truth"]
+        print(f"  tok_emb vs exact sum: {'USED' if e['same_direction'] else 'not used'} - {e['why']}; "
+              f"gate ratio {e['observed_ratio']:.3f}, test predicts {e.get('pred_ratio')}")
     return 0 if rep["pass"] else 1
 
 
