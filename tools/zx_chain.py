@@ -33,7 +33,15 @@ SMALL = r"(\.log$|train_log\.jsonl$|speed/.*\.json$)"
 WATCH: list = []   # other lanes shown on the board (status only); private lanes add theirs
 # old versions that must never run (2027-01-02: s12 v1 = a stuck queue entry built for 1.75 h, replaced by v2).
 # If one starts anyway it only burns quota (the chain reads the newest version): the board flags it to stop.
-STALE: list = ["zyrnexa-v8-train-tpu-s12/1"]
+STALE: list = []
+# session -> the Kaggle VERSION that is the real run, when the newest version is not (2027-01-02: s12 v1 = the
+# 1.75 h speed trial ran; v2, a full-budget re-push, was cancelled while queued). Status + logs come from it.
+V8_VERSION: dict = {12: 1}
+
+
+def v8_ref(n: int) -> str:
+    """the status / output ref of V8 session n (with its real version when the newest one is not the run)"""
+    return f"zyrnexa-v8-train-tpu-s{n}" + (f"/{V8_VERSION[n]}" if n in V8_VERSION else "")
 V8_FLAGS = ["--save-local", "--extra", "--log-every 50"]   # 2026-12-29: 1 host sync per 50 steps, not 10 (~5% on the device-bound path)
 # checkpoint averaging (2026-12-31, user: "everything on s14"): avg.pt = mean of the last AVG_LAST saves + its eval;
 # CPU tests (torch: zyrnexa-v8-avg-cputest v2, JAX: tests_train_v8_jax 16/16) show training + latest.pt unchanged
@@ -73,7 +81,7 @@ def read_session(n: int) -> dict:
     """Small files of a finished session -> what the next one needs to know."""
     d = CHAIN / f"s{n}"
     d.mkdir(parents=True, exist_ok=True)
-    kaggle("kernels", "output", f"{USER}/zyrnexa-v8-train-tpu-s{n}", "-p", str(d), "--file-pattern", SMALL, "-o", "-q",
+    kaggle("kernels", "output", f"{USER}/{v8_ref(n)}", "-p", str(d), "--file-pattern", SMALL, "-o", "-q",
            timeout=600)
     info = {"saved": False, "exit0": False, "step": None, "best": None, "fast": None}
     logs = list(d.glob("*.log"))
@@ -317,7 +325,7 @@ def check_exam(dry: bool) -> None:
         note(msg)
         return
     n = last_v8_session()
-    k = n if status(f"zyrnexa-v8-train-tpu-s{n}") == "COMPLETE" else n - 1
+    k = n if status(v8_ref(n)) == "COMPLETE" else n - 1
     d = EXAM / f"s{k}"
     if k < 1 or any((d / x).exists() for x in ("DONE", "FAILED", "PUSHED")):
         return
@@ -517,6 +525,14 @@ def push_next(n: int, info: dict, dry: bool) -> str:
     if budget is None:
         return (f"s{nxt} not pushed: TPU quota left {left}h is too little (or unreadable); waits for the Saturday reset"
                 if left is not None else f"s{nxt} not pushed: could not read the TPU quota")
+    if n in V8_VERSION:   # the next session attaches s{n} WITHOUT a version: its current output must hold the run's logs
+        chk = CHAIN / f"s{n}_current"
+        chk.mkdir(parents=True, exist_ok=True)
+        kaggle("kernels", "output", f"{USER}/zyrnexa-v8-train-tpu-s{n}", "-p", str(chk), "--file-pattern", SMALL, "-o", "-q",
+               timeout=600)
+        if not list(chk.glob("*.log")):
+            return (f"s{nxt} not pushed: s{n}'s current Kaggle output (what s{nxt} would get as input) is empty - its newest "
+                    f"version is not the run (v{V8_VERSION[n]} is): fix the input by hand")
     hold = ROOT / "kaggle" / "V8_HOLD"   # manual hold: line 1 = local end time "YYYY-MM-DD HH:MM", then why
     if hold.exists():
         try:
@@ -707,7 +723,7 @@ def main() -> int:
     except Exception as e:  # noqa: BLE001
         note(f"exam lane check failed: {str(e)[:200]}")
     n = last_v8_session()
-    st = status(f"zyrnexa-v8-train-tpu-s{n}")
+    st = status(v8_ref(n))
     action = "waiting"
     if st == "COMPLETE":
         info = read_session(n)
