@@ -254,6 +254,53 @@ def test_emb_shard_cols_splits_only_the_table():
     assert torch.equal(T.Sharded.embed(stub, idx), m.tok_emb(idx))                # cols ignores --emb-rows
 
 
+def test_emb_bwd_rep_and_chunk_equal_autograd():
+    """--emb-bwd rep|chunk (fast_v8.EmbLookup): same lookup, and the same tok_emb gradient as autograd's scatter-add
+    (float32 sums, so equal to rounding), with many repeated ids, for every chunk size incl. one not dividing the
+    batch; the sharding hooks get called; nothing else in the model gets a gradient from the lookup."""
+    sys.path.insert(0, str(ROOT / "training" / "v8"))
+    import train_v8_tpu as T  # noqa: PLC0415
+    m = _model(3)
+    calls = {"shard": 0, "rows": 0, "barrier": 0}
+
+    def shard(t, spec=None):
+        calls["shard"] += 1
+        return t
+
+    def rows(t):
+        calls["rows"] += 1
+        return t
+
+    stub = type("S", (), {})()
+    stub.m, stub.shard, stub.batch_spec, stub.emb_shard = m, shard, rows, "rows"
+    stub.spec = lambda t: ("fsdp", None)
+    stub.barrier = lambda ts: calls.__setitem__("barrier", calls["barrier"] + 1)
+    g = torch.Generator().manual_seed(7)
+    idx = torch.randint(0, 6, (8, 24), generator=g)                  # 6 ids over 192 positions: heavy repeats
+    up = torch.randn(8, 24, m.config.d_model, generator=g)
+    stub.emb_bwd, stub.emb_rows = "auto", 0
+    m.zero_grad()
+    x0 = T.Sharded.embed(stub, idx)
+    (x0 * up).sum().backward()
+    g0 = m.tok_emb.weight.grad.clone()
+    for mode, r in (("rep", 0), ("chunk", 2), ("chunk", 3), ("chunk", 8), ("chunk", 0), ("rep", 4)):
+        stub.emb_bwd, stub.emb_rows = mode, r
+        m.zero_grad()
+        x = T.Sharded.embed(stub, idx)
+        assert torch.equal(x.detach(), x0.detach()), (mode, r)
+        (x * up).sum().backward()
+        d = rel(m.tok_emb.weight.grad, g0)
+        assert d < 1e-6, (mode, r, d)
+        assert m.tok_emb.weight.grad.dtype == m.tok_emb.weight.dtype
+        assert all(p.grad is None for n, p in m.named_parameters() if n != "tok_emb.weight"), mode
+    assert calls["barrier"] > 0 and calls["shard"] > 0 and calls["rows"] > 0, calls
+    try:
+        T.fast_v8.emb_lookup(m.tok_emb.weight, idx, "nope").sum().backward()
+        raise AssertionError("unknown mode accepted")
+    except ValueError:
+        pass
+
+
 def test_mtp_stride_is_unbiased_and_stride1_exact():
     m = _model()
     idx, tgt, doc = batch(b=4, t=64, seed=5)

@@ -97,7 +97,7 @@ def val_sets(sources, ctx, windows):
 class Sharded:
     def __init__(self, model: ZyrnexaModelV8, mesh, xs, n_dev: int, remat: bool, attn: str = "sdpa",
                  loss: str = "plain", chunk: int = 256, remat_layers: int = -1, emb_rows: int = 0,
-                 mtp_stride: int = 1, emb_shard: str = "rows", scan_layers: str = "off"):
+                 mtp_stride: int = 1, emb_shard: str = "rows", scan_layers: str = "off", emb_bwd: str = "auto"):
         self.m, self.mesh, self.xs, self.n, self.remat = model, mesh, xs, n_dev, remat
         from torch_xla.utils.checkpoint import checkpoint as xla_checkpoint  # noqa: PLC0415
         self.ckpt = xla_checkpoint
@@ -110,6 +110,13 @@ class Sharded:
         if emb_shard not in ("rows", "cols"):
             raise ValueError(f"unknown --emb-shard {emb_shard}")
         self.emb_shard, self.emb_param = emb_shard, None
+        # --emb-bwd (2027-01-02): auto = the autograd scatter-add (s1-s12); rep / chunk = fast_v8.EmbLookup
+        if emb_bwd not in ("auto", "rep", "chunk"):
+            raise ValueError(f"unknown --emb-bwd {emb_bwd}")
+        self.emb_bwd, self.barrier = emb_bwd, None
+        if emb_bwd == "chunk":
+            import torch_xla.core.xla_model as xm  # noqa: PLC0415
+            self.barrier = xm.optimization_barrier_
         self.remat_layers = n_layers if remat_layers < 0 else min(remat_layers, n_layers)
         if attn not in ("sdpa", "flash") or loss not in ("plain", "fused"):
             raise ValueError(f"unknown --attn {attn} / --loss {loss}")
@@ -125,7 +132,7 @@ class Sharded:
         self.scan = fast_v8.LayerScan(model, self.core, scan_layers) if scan_layers != "off" else None
         # the plain path below is the s1-s9 code, kept byte-for-byte; any flag switches to forward_fast
         self.fast = (attn != "sdpa" or loss != "plain" or self.remat_layers != n_layers or emb_rows > 0 or self.mtp_stride > 1
-                     or emb_shard != "rows" or scan_layers != "off")
+                     or emb_shard != "rows" or scan_layers != "off" or emb_bwd != "auto")
 
     def spec(self, t: torch.Tensor):
         if self.emb_shard == "cols" and self.emb_param is not None and t is self.emb_param and t.shape[1] % self.n == 0:
@@ -195,6 +202,14 @@ class Sharded:
         the same numbers, but the TPU partitions each lookup (and its scatter-add backward) exactly like the s1-s9
         micro-batch, instead of one big lookup (s10: batch 64 in one lookup -> tok_emb gradient 135% off on TPU)."""
         r, b = self.emb_rows, idx.size(0)
+        if getattr(self, "emb_bwd", "auto") != "auto":   # hand-laid scatter (fast_v8.EmbLookup); --emb-rows = its chunk
+            w = self.m.tok_emb.weight
+            ws = self.spec(w)
+            return self.batch_spec(fast_v8.emb_lookup(
+                w, idx, self.emb_bwd, chunk=r if r > 0 else 16,
+                replicate=lambda t: self.shard(t, (None,) * t.dim()),
+                shard_w=(lambda t: self.shard(t, ws)) if ws is not None else None,
+                shard_rows=self.batch_spec, barrier=getattr(self, "barrier", None)))
         if self.emb_shard == "cols" or r <= 0 or b <= r or b % r:
             return self.batch_spec(self.m.tok_emb(idx))
         parts = [self.batch_spec(self.m.tok_emb(self.shard(idx[i:i + r], ("fsdp", None)))) for i in range(0, b, r)]
@@ -430,6 +445,7 @@ def main() -> int:
                     "lookup); set to the sampler draw so a big micro-batch embeds like the s1-s9 micro-batches")
     ap.add_argument("--emb-shard", default="rows", choices=["rows", "cols"], help="split the embedding table over the "
                     "cores by vocab rows (s1-s11) or by d_model columns (scatter-add backward stays on each core)")
+    ap.add_argument("--emb-bwd", default="auto", choices=["auto", "rep", "chunk"], help="tok_emb backward: auto = autograd scatter-add (s1-s12); rep = one index_add with replicated ids + upstream grad; chunk = index_add per --emb-rows sequences (default 16) with barriers (fast_v8.EmbLookup)")
     ap.add_argument("--mtp-stride", type=int, default=1, help="MTP loss on every N-th position from a random offset "
                     "(unbiased, 1/N of the extra-head cost; 1 = all positions, the s1-s11 objective)")
     ap.add_argument("--scan-layers", default="off", choices=["off", "save", "mincut"], help="run the blocks as one "
@@ -587,7 +603,7 @@ def main() -> int:
     a.loss_chunk = a.loss_chunk or max(16, 512 * n_dev // a.batch)
     sh = Sharded(model, mesh, xs, n_dev, remat=not a.no_remat, attn=a.attn, loss=a.loss, chunk=a.loss_chunk,
                  remat_layers=a.remat_layers, emb_rows=a.emb_rows, mtp_stride=a.mtp_stride, emb_shard=a.emb_shard,
-                 scan_layers=a.scan_layers)
+                 scan_layers=a.scan_layers, emb_bwd=a.emb_bwd)
     move_sharded(model, dev, sh)
     xm.wait_device_ops()
     tp = phase("weights -> TPU", tp)
@@ -621,7 +637,7 @@ def main() -> int:
     speed = {"draw": draw, "groups": groups, "attn": a.attn, "loss": a.loss, "loss_chunk": a.loss_chunk, "mtp_stride": a.mtp_stride,
              "remat_layers": sh.remat_layers if not a.no_remat else 0, "prefetch": a.prefetch, "fuse_opt": a.fuse_opt,
              "save_local": a.save_local, "emb_rows": a.emb_rows,
-             "emb_shard": a.emb_shard, "scan_layers": a.scan_layers}
+             "emb_shard": a.emb_shard, "scan_layers": a.scan_layers, "emb_bwd": a.emb_bwd}
     log({"event": "start", "step": step, "tokens_seen": tokens_seen, "opt_start": opt_start, "optimizer": OPT_NAME, "tokens_per_step": tokens_per_step,
          "batch": a.batch, "grad_accum": a.grad_accum, "remat": not a.no_remat, "cores": n_dev, "ctx": a.ctx,
          "params": model.num_parameters(), "resume": resume_path, "lr": a.lr, "warmup": a.warmup, "speed": speed,

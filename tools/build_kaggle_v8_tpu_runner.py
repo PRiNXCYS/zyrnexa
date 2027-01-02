@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ["training/v8/train_v8_tpu.py", "training/v8/train_v8.py", "model/v8/model_v8.py", "tokenizer/v8/tokenizer_v8.py",
          "training/v8/fast_v8.py", "tools/v8_gate.py", "training/v8/jax_v8.py", "training/v8/bench_v8_jax.py",
-         "training/v8/train_v8_jax.py"]
+         "training/v8/train_v8_jax.py", "training/v8/embgrad_test_v8.py"]
 PARTS = ["v6", "v7p1a", "v7p1b", "v7p23", "v8web-a", "v8web-b", "v8scimath", "v8code", "v8misc"]
 HOST = ["--prefetch", "8", "--fuse-opt"]            # host-side only: same graphs, same maths
 
@@ -319,9 +319,28 @@ def jax_bench():
     print(f"JAXBENCH: done in {(time.time() - t) / 60:.1f} min", flush=True)
 
 
+def embgrad_test():
+    """(2027-01-02) Which embedding path gives the EXACT tok_emb gradient on this TPU: training/v8/embgrad_test_v8.py
+    runs the trainer's own lookup paths (s1-s12, b64, b64e, b64ec, --emb-bwd rep/chunk) against a CPU float64 sum.
+    Measurement only, on its own tables: nothing here touches training. Any failure is logged and skipped."""
+    eg = SPEED.get("embgrad") if SPEED else None
+    if not eg:
+        return
+    t = time.time()
+    try:
+        cmd = [sys.executable, "-u", os.path.join(CODE, "training/v8/embgrad_test_v8.py"),
+               "--out", os.path.join(SPD, "embgrad.json"), "--data", INPUT]
+        print("RUN:", " ".join(cmd), flush=True)
+        subprocess.run(cmd, env=env, timeout=eg["min"] * 60)
+    except Exception as ex:  # noqa: BLE001
+        print(f"EMBGRAD: failed ({ex!r}); the speed phase goes on", flush=True)
+    print(f"EMBGRAD: done in {(time.time() - t) / 60:.1f} min", flush=True)
+
+
 def speed_phase():
     """Time every rung, then gate the fastest against the s1-s9 path. Returns (flags, name) or ([], None)."""
     os.makedirs(SPD, exist_ok=True)
+    embgrad_test()  # first (2027-01-02): a few minutes, reads no training data
     jax_bench()     # first: it reads no data, so it runs while the page-cache warm-up still fills
     tw = time.time()
     if not WARM["done"].wait(15 * 60):     # benches on a cold page cache measure the disk, not the setting
@@ -560,6 +579,8 @@ def main() -> int:
     ap.add_argument("--jax-bench", type=float, default=0, help="minutes for the JAX speed bench at the start of the "
                     "speed phase (0 = off; needs --speed)")
     ap.add_argument("--jax-bench-settings", default="", help="comma list of bench_v8_jax.py settings (default: all)")
+    ap.add_argument("--embgrad-min", type=float, default=0, help="minutes cap for the embedding-gradient test at the "
+                    "start of the speed phase (0 = off; needs --speed)")
     a = ap.parse_args()
     emb = {}
     for rel in FILES:
@@ -581,6 +602,8 @@ def main() -> int:
                  "run_min": a.run_min, "gate_tries": a.gate_tries, "jax": "0.6.2"}
         if a.jax_bench > 0:
             speed["jax_bench"] = {"min": a.jax_bench, "per_min": 6, "settings": a.jax_bench_settings}
+        if a.embgrad_min > 0:
+            speed["embgrad"] = {"min": a.embgrad_min}
     src = (TEMPLATE.replace("__SESSION__", str(a.session)).replace("__FILES__", repr(emb)).replace("__ARGS__", repr(args))
            .replace("__NPARTS__", str(len(parts))).replace("__LADDER__", repr(ladder)).replace("__TOTAL_H__", repr(a.total_h))
            .replace("__SPEED__", repr(speed)).replace("__SAVE_LOCAL__", repr(a.save_local))

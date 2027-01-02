@@ -37,6 +37,10 @@ STALE: list = []
 # session -> the Kaggle VERSION that is the real run, when the newest version is not (2027-01-02: s12 v1 = the
 # 1.75 h speed trial ran; v2, a full-budget re-push, was cancelled while queued). Status + logs come from it.
 V8_VERSION: dict = {12: 1}
+# sessions whose real version is PINNED as the notebook's default on Kaggle (Version History -> Pin as default
+# version): notebook inputs then get that version (probe zyrnexa-probe-s12-input, 2027-01-02: s12 v1's latest.pt,
+# 12.3 GB), while the CLI's unversioned output still reads the newest version, so the empty-input check is skipped
+V8_PINNED: set = {12}
 
 
 def v8_ref(n: int) -> str:
@@ -189,6 +193,11 @@ JAX_CPU_OK = ROOT / "kaggle" / "JAX_BENCH_CPU_OK"          # tests_jax_v8.py + b
 JAX_DONE = ROOT / "kaggle" / "JAX_BENCH_DONE"              # the JAX bench went into a pushed session
 JAX_TRAIN_OK = ROOT / "kaggle" / "JAX_TRAIN_CPU_OK"         # tests_train_v8_jax.py passed: the JAX trainer trial may run
 JAX_TRIAL = ROOT / "kaggle" / "JAX_TRIAL_DONE"             # the JAX trainer trial went into a pushed session
+# (2027-01-02) --emb-bwd rep|chunk: hand-laid tok_emb scatter for the batch-64 path whose embedding gradient was 1.56-2.35x
+# off on TPU (s10-s12). CPU_OK = unit test + CPU-XLA SPMD exactness (kernel zyrnexa-v8-embgrad-cpu, trainer code);
+# the TPU test (training/v8/embgrad_test_v8.py) runs once at the start of the next speed trial, then the gate decides.
+EMBBWD_OK = ROOT / "kaggle" / "EMBBWD_CPU_OK"
+EMBGRAD_DONE = ROOT / "kaggle" / "EMBGRAD_TPU_DONE"
 JAX_RUNGS = ROOT / "kaggle" / "JAX_RUNGS.json"             # optional: that trial's JAX rung list (else jax_trial_rungs')
 
 
@@ -212,6 +221,17 @@ def jax_trial_rungs() -> list:
             ["jax_m16", {"flags": jx(16, 4, "--remat", "dots"), "family": "jax"}],
             ["jax_m16_none", {"flags": jx(16, 4, "--remat", "none"), "family": "jax"}],
             ["jax_m32_full", {"flags": jx(32, 2, "--remat", "full"), "family": "jax"}]]
+
+
+def embfix_rungs() -> list:
+    """b64ec (41k tok/s fresh in s12, gate FAIL only on tok_emb) with the hand-laid embedding backward. Own families:
+    each may be gated even if the other fails."""
+    if not EMBBWD_OK.exists():
+        return []
+    b64ec = ["--batch", "64", "--grad-accum", "1", "--draw", "16", "--loss", "fused", "--prefetch", "8", "--fuse-opt",
+             "--remat-layers", "22", "--emb-shard", "cols"]
+    return [["b64ec_rep", {"flags": b64ec + ["--emb-bwd", "rep"], "family": "embbwd_rep"}],
+            ["b64ec_chunk", {"flags": b64ec + ["--emb-bwd", "chunk", "--emb-rows", "16"], "family": "embbwd_chunk"}]]
 
 
 def check_scan(dry: bool) -> None:
@@ -525,7 +545,7 @@ def push_next(n: int, info: dict, dry: bool) -> str:
     if budget is None:
         return (f"s{nxt} not pushed: TPU quota left {left}h is too little (or unreadable); waits for the Saturday reset"
                 if left is not None else f"s{nxt} not pushed: could not read the TPU quota")
-    if n in V8_VERSION:   # the next session attaches s{n} WITHOUT a version: its current output must hold the run's logs
+    if n in V8_VERSION and n not in V8_PINNED:   # the next session attaches s{n} WITHOUT a version: its current output must hold the run's logs
         chk = CHAIN / f"s{n}_current"
         chk.mkdir(parents=True, exist_ok=True)
         kaggle("kernels", "output", f"{USER}/zyrnexa-v8-train-tpu-s{n}", "-p", str(chk), "--file-pattern", SMALL, "-o", "-q",
@@ -637,11 +657,17 @@ def push_next(n: int, info: dict, dry: bool) -> str:
         win = {"flags": flags, "family": name, "gated": True}
         if info.get("fast_toks"):
             win["known"] = {"tok_s": info["fast_toks"]}
+        jr, ef = jax_trial_rungs(), embfix_rungs()
+        # bench order = priority under the bench cap: the two main JAX settings, then the embedding fix, then the rest
         rungs = [["base", {"flags": ["--batch", "16", "--grad-accum", "4"], "known": {"tok_s": 7719}}], [name, win]] + \
-            jax_trial_rungs()
+            jr[:2] + ef + jr[2:]
         rj = ROOT / "kaggle" / f"v8_s{nxt}_rungs.json"; rj.write_text(json.dumps(rungs, indent=1))
-        cmd += ["--speed", "--rungs-json", str(rj), "--gate-tries", "3", "--bench-min", "40" if budget < 4 else "60"]
-        mark = JAX_TRIAL
+        cmd += ["--speed", "--rungs-json", str(rj), "--gate-tries", "4" if ef else "3",
+                "--bench-min", "40" if budget < 4 else ("70" if ef else "60")]
+        mark = [JAX_TRIAL]
+        if ef and not EMBGRAD_DONE.exists():
+            cmd += ["--embgrad-min", "20"]
+            mark.append(EMBGRAD_DONE)
     elif info["fast"] and SCAN_OK.exists() and not SCAN_TRIAL.exists() and budget >= TRIAL_MIN_H:
         rungs = scan_trial_rungs(info, SCAN_OK.read_text().splitlines()[0].split())
         rj = ROOT / "kaggle" / f"v8_s{nxt}_rungs.json"; rj.write_text(json.dumps(rungs, indent=1))

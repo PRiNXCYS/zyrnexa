@@ -105,6 +105,53 @@ def head_ce(h, W, targets, w, zw=0.0, chunk=256, spec=None, wspec=None):
     return HeadCE.apply(h, W, targets, w, float(zw), int(chunk), spec, wspec)
 
 
+class EmbLookup(torch.autograd.Function):
+    """--emb-bwd rep|chunk (2027-01-02): F.embedding forward with a hand-written backward, the same sum
+    grad[v] = sum of the upstream rows at every position holding token v, computed in float32.
+
+    s10-s12 gates: every batch-64 path gave a tok_emb gradient 1.56-2.35x off the s1-s11 path on TPU only (CPU-XLA
+    equal), i.e. the TPU's own partitioning of the autograd scatter-add. Here the scatter is laid out by hand:
+      rep   : ids + upstream gradient replicated on every core, ONE index_add into the (sharded) table gradient:
+              each core adds only into the rows/columns it owns, so no cross-core duplicate handling is left to XLA
+      chunk : index_add per `chunk` sequences, each batch-sharded like an s1-s11 micro-batch, with an optimization
+              barrier between chunks so XLA cannot fuse them back into one big scatter
+    The hooks (replicate / shard_w / shard_rows / barrier) are the caller's sharding calls; None = plain tensors."""
+
+    @staticmethod
+    def forward(ctx, w, idx, mode, chunk, replicate, shard_w, shard_rows, barrier):
+        ctx.save_for_backward(idx)
+        ctx.cfg = (w.shape, w.dtype, mode, chunk, replicate, shard_w, shard_rows, barrier)
+        return F.embedding(idx, w)
+
+    @staticmethod
+    def backward(ctx, gout):
+        (idx,) = ctx.saved_tensors
+        shape, dtype, mode, chunk, replicate, shard_w, shard_rows, barrier = ctx.cfg
+        keep = shard_w or (lambda t: t)
+        d = gout.size(-1)
+        gw = keep(torch.zeros(shape, dtype=torch.float32, device=gout.device))
+        if mode == "rep":
+            gf, ii = gout.reshape(-1, d).float(), idx.reshape(-1)
+            if replicate is not None:
+                gf, ii = replicate(gf), replicate(ii)
+            gw = keep(gw.index_add(0, ii, gf))
+        elif mode == "chunk":
+            for c0 in range(0, idx.size(0), chunk):
+                gc, ic = gout[c0:c0 + chunk].float().contiguous(), idx[c0:c0 + chunk].contiguous()
+                if shard_rows is not None:
+                    gc, ic = shard_rows(gc), shard_rows(ic)
+                gw = keep(gw.index_add(0, ic.reshape(-1), gc.reshape(-1, d)))
+                if barrier is not None:
+                    barrier([gw])
+        else:
+            raise ValueError(f"unknown --emb-bwd {mode}")
+        return gw.to(dtype), None, None, None, None, None, None, None
+
+
+def emb_lookup(w, idx, mode: str, chunk: int = 16, replicate=None, shard_w=None, shard_rows=None, barrier=None):
+    return EmbLookup.apply(w, idx, mode, int(chunk), replicate, shard_w, shard_rows, barrier)
+
+
 def fused_losses(m, x, targets, groups: int, chunk: int, spec=None, wspec=None, mtp_stride: int = 1):
     """Main CE + z-loss + MTP, the exact objective of ZyrnexaModelV8.forward (per-draw means averaged over groups).
     x = last hidden state (B, T, d) before norm_f. Returns (loss, parts)."""
