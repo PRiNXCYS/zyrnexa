@@ -31,6 +31,9 @@ CHAIN = ROOT / "work" / "chain"
 BOARD = ROOT / "work" / "zx_status.md"
 SMALL = r"(\.log$|train_log\.jsonl$|speed/.*\.json$)"
 WATCH: list = []   # other lanes shown on the board (status only); private lanes add theirs
+# old versions that must never run (2027-01-02: s12 v1 = a stuck queue entry built for 1.75 h, replaced by v2).
+# If one starts anyway it only burns quota (the chain reads the newest version): the board flags it to stop.
+STALE: list = ["zyrnexa-v8-train-tpu-s12/1"]
 V8_FLAGS = ["--save-local", "--extra", "--log-every 50"]   # 2026-12-29: 1 host sync per 50 steps, not 10 (~5% on the device-bound path)
 # checkpoint averaging (2026-12-31, user: "everything on s14"): avg.pt = mean of the last AVG_LAST saves + its eval;
 # CPU tests (torch: zyrnexa-v8-avg-cputest v2, JAX: tests_train_v8_jax 16/16) show training + latest.pt unchanged
@@ -723,6 +726,14 @@ def main() -> int:
         action = f"s{n} ended {st}: not chained, check it by hand"
         note(action)
     rows.append(("V8 (TPU)", f"s{n}", st, action))
+    for k in STALE:
+        try:
+            sst = status(k)
+        except Exception as e:  # noqa: BLE001
+            sst = f"UNKNOWN ({str(e)[:60]})"
+        if sst in ("RUNNING",):
+            note(f"STALE run {k} STARTED: stop it in Kaggle > View Active Events (it only burns TPU quota)")
+        rows.append(("stale (must not run)", k, sst, "STOP IT in Active Events" if sst == "RUNNING" else ""))
     lanes = load_lanes()
     if lanes:
         rows += lanes["lane_rows"](a)
